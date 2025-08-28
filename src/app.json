@@ -1,35 +1,24 @@
 {
   "expo": {
-    "name": "Pothole Detector",
-    "slug": "pothole-detector-expo",
-    "scheme": "potholes",
-    "version": "1.0.0",
+    "name": "pothole-gyro",
+    "slug": "pothole-gyro",
+    "scheme": "potholegyro",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
+    "plugins": [
+      [
+        "expo-location"
+      ]
+    ],
     "ios": {
-      "supportsTablet": true,
       "infoPlist": {
-        "NSMotionUsageDescription": "This app uses motion sensors to detect road surface anomalies like potholes."
+        "NSLocationWhenInUseUsageDescription": "We use your location to tag pothole detections with coordinates."
       }
     },
     "android": {
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#ffffff"
-      },
-      "permissions": []
-    },
-    "plugins": [],
-    "extra": {
-      "eas": {
-        "projectId": "00000000-0000-0000-0000-000000000000"
-      }
+      "permissions": [
+        "ACCESS_FINE_LOCATION"
+      ],
+      "package": "com.example.potholegyro"
     }
   }
 }
