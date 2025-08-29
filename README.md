@@ -1,23 +1,22 @@
 # Pothole Detector (Gyroscope) — Expo
 
-This project detects gyroscope spikes and logs pothole events with GPS coordinates, shows them on a map, and lists them in the UI.
+This project is a functional Expo app that detects gyroscope spikes, tags them with GPS, plots markers on a map, and lists detections. It uses a small class-based service layer.
 
-## Quickstart
+## Structure
+- app.config.js (no plugins block to avoid your resolver error)
+- src/lib/GyroService.js (gyro with web fallback)
+- src/lib/LocationService.js
+- src/components/MapPotholes.js
+- src/components/EventList.js
+- App.js (wires everything up)
 
+## Run
 ```bash
-# Install dependencies (aligns versions to your Expo SDK)
 npm install
-# If versions mismatch, prefer:
+# If versions mismatch, align with Expo by running:
 # npx expo install expo-sensors expo-location react-native-maps
 
-# Run
 npx expo start
 ```
 
-> Use a real device for sensor readings. Emulators typically do not emulate gyroscope.
-
-## Notes
-- You may tune thresholds in `App.js` (THRESHOLDS & EMA_ALPHA).
-- Grant location permission when prompted.
-- For iOS Google Maps provider you would need an API key; default provider works fine.
-- Created: 2025-08-28T18:15:54.295916Z
+Open in Expo Go or press 'w' for web (DevTools → Sensors → Orientation).
