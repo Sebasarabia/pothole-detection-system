@@ -1,20 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView } from 'react-native';
 import MapPotholes from './components/MapPotholes';
 import EventList from './components/EventList';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
 
-const UPDATE_INTERVAL_MS = 50;
-const COOLDOWN_MS = 3000;
-const THRESHOLDS = { High: 1.0, Medium: 1.5, Low: 2.0 };
-const EMA_ALPHA = 0.2;
+const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
+const COOLDOWN_MS = 3000;      // min time between detections (ms)
+const DELTA_MIN = { High: 0.7, Medium: 1.0, Low: 1.3 }; // min deviation from baseline (rad/s)
+const JERK_THRESH = { High: 25, Medium: 40, Low: 60 };  // |dω/dt| threshold (rad/s^2)
+const EMA_ALPHA = 0.2;         // EMA for baseline gyro magnitude
+const VEHICLE_MIN_SPEED_MPS = 4.0; // ~14.4 km/h
 
 export default function App() {
   const [running, setRunning] = useState(false);
   const [sensitivity, setSensitivity] = useState('Medium');
   const [events, setEvents] = useState([]);
-  const [region, setRegion] = useState({
+  const [tab, setTab] = useState('map'); // 'map' | 'register' | 'settings'
+  const [themeMode, setThemeMode] = useState('light'); // 'light' | 'dark'
+  const [initialRegion, setInitialRegion] = useState({
     latitude: -17.7833, longitude: -63.1821, latitudeDelta: 0.01, longitudeDelta: 0.01,
   });
   const [userCoords, setUserCoords] = useState(null);
@@ -23,11 +27,23 @@ export default function App() {
   const locRef = useRef(null);
   const lastEventTsRef = useRef(0);
 
+  // Fade animation when theme changes
+  const themeFade = useRef(new Animated.Value(1)).current;
+  const firstThemeRef = useRef(true);
+
+  // Horizontal pager for sliding between screens
+  const pagerX = useRef(new Animated.Value(0)).current;
+  const [winWidth, setWinWidth] = useState(Dimensions.get('window').width);
+  useEffect(() => {
+    const sub = Dimensions.addEventListener('change', ({ window }) => setWinWidth(window.width));
+    return () => sub?.remove?.();
+  }, []);
+
   useEffect(() => {
     locRef.current = new LocationService({
+      vehicleSpeedMin: VEHICLE_MIN_SPEED_MPS,
       onUpdate: (pos) => {
         setUserCoords(pos.coords);
-        setRegion(r => ({ ...r, latitude: pos.coords.latitude, longitude: pos.coords.longitude }));
       }
     });
     (async () => {
@@ -36,20 +52,41 @@ export default function App() {
       const last = await locRef.current.getLastKnown();
       if (last?.coords) {
         setUserCoords(last.coords);
-        setRegion(r => ({ ...r, latitude: last.coords.latitude, longitude: last.coords.longitude }));
+        setInitialRegion(r => ({ ...r, latitude: last.coords.latitude, longitude: last.coords.longitude }));
       }
     })();
 
     return () => stopAll();
   }, []);
 
-  const onGyroSample = ({ mag, delta, ts }) => {
-    const threshold = THRESHOLDS[sensitivity] ?? THRESHOLDS.Medium;
-    if (delta > threshold && ts - lastEventTsRef.current > COOLDOWN_MS) {
+  const onGyroSample = ({ mag, delta, jerk, spike, dt, ts }) => {
+    const deltaMin = DELTA_MIN[sensitivity] ?? DELTA_MIN.Medium;
+    const jerkMin = JERK_THRESH[sensitivity] ?? JERK_THRESH.Medium;
+
+    const isVehicle = locRef.current?.isVehicle() ?? false;
+    const speed = locRef.current?.speedMps ?? 0;
+
+    // Gate: only consider detections if moving in a vehicle
+    if (!isVehicle) return;
+
+    // Require abrupt change (jerk) and a baseline deviation
+    const abrupt = jerk != null && jerk >= jerkMin;
+    const deviates = delta != null && delta >= deltaMin;
+
+    if (abrupt && deviates && ts - lastEventTsRef.current > COOLDOWN_MS) {
       lastEventTsRef.current = ts;
       const lat = userCoords?.latitude ?? null;
       const lon = userCoords?.longitude ?? null;
-      const evt = { id: `${ts}`, ts, lat, lon, delta: +delta.toFixed(3), mag: +mag.toFixed(3) };
+      const evt = {
+        id: `${ts}`,
+        ts,
+        lat,
+        lon,
+        delta: +delta.toFixed(3),
+        mag: +mag.toFixed(3),
+        jerk: +(jerk ?? 0).toFixed(1),
+        speedKmh: +(speed * 3.6).toFixed(1),
+      };
       setEvents(arr => [evt, ...arr].slice(0, 200));
     }
   };
@@ -68,58 +105,258 @@ export default function App() {
     setRunning(false);
   };
 
+  // Animated scale button
+  const ScaleButton = ({ onPress, style, children, scaleTo = 0.98, disabled }) => {
+    const scale = useRef(new Animated.Value(1)).current;
+    const onIn = () => Animated.spring(scale, { toValue: scaleTo, useNativeDriver: true, speed: 18, bounciness: 0 }).start();
+    const onOut = () => Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 6 }).start();
+    return (
+      <Pressable onPress={onPress} onPressIn={onIn} onPressOut={onOut} disabled={disabled} style={style}>
+        <Animated.View style={{ transform: [{ scale }] }}>
+          {children}
+        </Animated.View>
+      </Pressable>
+    );
+  };
+
   const SensitivityButton = ({ label }) => (
-    <TouchableOpacity
+    <ScaleButton
       style={[styles.sensBtn, sensitivity === label && styles.sensBtnActive]}
       onPress={() => setSensitivity(label)}
     >
       <Text style={[styles.sensText, sensitivity === label && styles.sensTextActive]}>{label}</Text>
-    </TouchableOpacity>
+    </ScaleButton>
   );
 
-  return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Pothole Detector (Gyroscope)</Text>
-        <Text style={styles.subtitle}>Status: {running ? 'Running' : 'Stopped'} • Sensitivity: {sensitivity}</Text>
-      </View>
+  // Theme: manual only (light/dark), removing automatic mode
+  const colors = useMemo(() => getColors(themeMode), [themeMode]);
+  const styles = useMemo(() => getStyles(colors), [colors]);
 
-      <View style={styles.controls}>
-        <TouchableOpacity style={[styles.runBtn, running ? styles.stop : styles.start]} onPress={running ? stopAll : startAll}>
-          <Text style={styles.runBtnText}>{running ? 'Stop' : 'Start'}</Text>
-        </TouchableOpacity>
+  // Theme fade
+  useEffect(() => {
+    if (firstThemeRef.current) { firstThemeRef.current = false; return; }
+    themeFade.setValue(0);
+    Animated.timing(themeFade, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [themeMode]);
+
+  const tabs = ['map', 'register', 'settings'];
+  const currentIndex = tabs.indexOf(tab);
+  // Slide animation when changing tabs
+  useEffect(() => {
+    Animated.timing(pagerX, { toValue: -currentIndex * winWidth, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [currentIndex, winWidth]);
+
+  const goPrev = () => {
+    const i = tabs.indexOf(tab);
+    if (i > 0) setTab(tabs[i - 1]);
+  };
+  const goNext = () => {
+    const i = tabs.indexOf(tab);
+    if (i < tabs.length - 1) setTab(tabs[i + 1]);
+  };
+
+  // Edge-swipe gesture to switch screens (avoid interfering with Map panning)
+  const gestureStartXRef = useRef(0);
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: (evt) => {
+        const x = evt.nativeEvent.pageX;
+        return x < 24 || x > winWidth - 24;
+      },
+      onPanResponderGrant: (evt) => {
+        gestureStartXRef.current = evt.nativeEvent.pageX;
+      },
+      onMoveShouldSetPanResponder: (evt, gesture) => {
+        const x0 = evt.nativeEvent.pageX;
+        const edge = x0 < 24 || x0 > winWidth - 24;
+        return edge && Math.abs(gesture.dx) > Math.abs(gesture.dy) && Math.abs(gesture.dx) > 10;
+      },
+      onPanResponderRelease: (evt, gesture) => {
+        const startX = gestureStartXRef.current;
+        const fromLeft = startX < 24;
+        const fromRight = startX > winWidth - 24;
+        const thr = 50;
+        if (fromLeft && gesture.dx > thr) {
+          goPrev();
+        } else if (fromRight && gesture.dx < -thr) {
+          goNext();
+        }
+      },
+    })
+  ).current;
+
+  const BottomBar = () => (
+    <View style={styles.appBar}>
+      <View style={styles.tabRow}>
+        <ScaleButton onPress={() => setTab('map')} style={[styles.tabBtn, tab === 'map' && styles.tabBtnActive]}>
+          <Text style={[styles.tabText, tab === 'map' && styles.tabTextActive]}>Mapa</Text>
+        </ScaleButton>
+        <ScaleButton onPress={() => setTab('register')} style={[styles.tabBtn, tab === 'register' && styles.tabBtnActive]}>
+          <Text style={[styles.tabText, tab === 'register' && styles.tabTextActive]}>Registrar</Text>
+        </ScaleButton>
+        <ScaleButton onPress={() => setTab('settings')} style={[styles.tabBtn, tab === 'settings' && styles.tabBtnActive]}>
+          <Text style={[styles.tabText, tab === 'settings' && styles.tabTextActive]}>Configuración</Text>
+        </ScaleButton>
+      </View>
+    </View>
+  );
+
+  const MapScreen = () => (
+    <View style={styles.screenWrap}>
+      <MapPotholes
+        initialRegion={initialRegion}
+        userCoords={userCoords}
+        events={events}
+      />
+    </View>
+  );
+
+  const RegisterScreen = () => (
+    <View style={styles.screenWrapCenter}>
+      <Text style={styles.infoText}>Registro manual de baches</Text>
+      <ScaleButton style={styles.primaryBtn} onPress={() => { /* placeholder, no-op */ }}>
+        <Text style={styles.primaryBtnText}>Registrar Nuevo Bache</Text>
+      </ScaleButton>
+      <Text style={styles.hintText}>Este botón es un placeholder y no realiza ninguna acción aún.</Text>
+    </View>
+  );
+
+  const SettingsScreen = () => (
+    <View style={styles.screenWrapPad}>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Estado</Text>
+        <ScaleButton style={[styles.runBtn, running ? styles.stop : styles.start]} onPress={running ? stopAll : startAll}>
+          <Text style={styles.runBtnText}>{running ? 'Detener' : 'Iniciar'}</Text>
+        </ScaleButton>
+        <Text style={styles.metaText}>Velocidad: {(locRef.current?.speedMps ? (locRef.current.speedMps * 3.6) : 0).toFixed(1)} km/h</Text>
+      </View>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Tema</Text>
+        <View style={styles.sensRow}>
+          <ScaleButton style={[styles.sensBtn, themeMode === 'light' && styles.sensBtnActive]} onPress={() => setThemeMode('light')}>
+            <Text style={[styles.sensText, themeMode === 'light' && styles.sensTextActive]}>Claro</Text>
+          </ScaleButton>
+          <ScaleButton style={[styles.sensBtn, themeMode === 'dark' && styles.sensBtnActive]} onPress={() => setThemeMode('dark')}>
+            <Text style={[styles.sensText, themeMode === 'dark' && styles.sensTextActive]}>Oscuro</Text>
+          </ScaleButton>
+        </View>
+        <Text style={styles.metaText}>Actual: {themeMode}</Text>
+      </View>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Sensibilidad</Text>
         <View style={styles.sensRow}>
           <SensitivityButton label="High" />
           <SensitivityButton label="Medium" />
           <SensitivityButton label="Low" />
         </View>
+        <Text style={styles.metaText}>Solo se detecta en vehículo (≥ 14.4 km/h).</Text>
       </View>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Registros</Text>
+        <EventList events={events} onClear={() => setEvents([])} colors={colors} />
+      </View>
+    </View>
+  );
 
-      <MapPotholes
-        region={region}
-        onRegionChangeComplete={setRegion}
-        userCoords={userCoords}
-        events={events}
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar
+        translucent={false}
+        backgroundColor={colors.tabBg}
+        barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'}
       />
+      <Animated.View style={[styles.animatedRoot, { opacity: themeFade, backgroundColor: colors.bg }]}>        
+        {/* Pager with three screens and edge-swipe handlers */}
+        <View style={styles.pagerContainer} {...panResponder.panHandlers}>
+          <Animated.View style={[styles.pager, { width: winWidth * 3, transform: [{ translateX: pagerX }] }]}>
+            <View style={[styles.page, { width: winWidth }]}>
+              <MapScreen />
+            </View>
+            <View style={[styles.page, { width: winWidth }]}>
+              <RegisterScreen />
+            </View>
+            <View style={[styles.page, { width: winWidth }]}>
+              <SettingsScreen />
+            </View>
+          </Animated.View>
+        </View>
 
-      <EventList events={events} onClear={() => setEvents([])} />
+        <BottomBar />
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0b1020' },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  title: { color: 'white', fontSize: 20, fontWeight: '700' },
-  subtitle: { color: '#a5b1c2', marginTop: 4 },
-  controls: { paddingHorizontal: 16, paddingVertical: 8 },
-  runBtn: { paddingVertical: 10, borderRadius: 12, alignItems: 'center', marginBottom: 10 },
-  start: { backgroundColor: '#2ecc71' },
-  stop: { backgroundColor: '#e74c3c' },
-  runBtnText: { color: 'white', fontSize: 16, fontWeight: '700' },
-  sensRow: { flexDirection: 'row', gap: 8 },
-  sensBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#243249', alignItems: 'center' },
-  sensBtnActive: { backgroundColor: '#243249' },
-  sensText: { color: '#a5b1c2', fontWeight: '600' },
-  sensTextActive: { color: 'white' }
-});
+function getColors(theme) {
+  if (theme === 'light') {
+    return {
+      bg: '#f7f8fa',
+      card: '#ffffff',
+      border: '#dfe6ef',
+      text: '#111827',
+      textMuted: '#6b7280',
+      accent: '#2563eb',
+      danger: '#ef4444',
+      success: '#10b981',
+      tabBg: '#ffffff',
+      tabBgActive: '#e5e7eb',
+      tabText: '#6b7280',
+      tabTextActive: '#111827',
+    };
+  }
+  return {
+    bg: '#0b1020',
+    card: '#0f182c',
+    border: '#243249',
+    text: '#ffffff',
+    textMuted: '#a5b1c2',
+    accent: '#3498db',
+    danger: '#e74c3c',
+    success: '#2ecc71',
+    tabBg: '#0e1528',
+    tabBgActive: '#243249',
+    tabText: '#a5b1c2',
+    tabTextActive: '#ffffff',
+  };
+}
+
+function getStyles(c) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: c.bg },
+    animatedRoot: { flex: 1 },
+    appBar: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, backgroundColor: c.tabBg, borderTopWidth: 1, borderTopColor: c.border },
+    tabRow: { flexDirection: 'row', gap: 8 },
+    tabBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: c.border, alignItems: 'center', backgroundColor: c.tabBg },
+    tabBtnActive: { backgroundColor: c.tabBgActive },
+    tabText: { color: c.tabText, fontWeight: '600' },
+    tabTextActive: { color: c.tabTextActive },
+
+    screenWrap: { flex: 1 },
+    screenWrapCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+    screenWrapPad: { flex: 1, padding: 16 },
+
+    runBtn: { paddingVertical: 10, borderRadius: 12, alignItems: 'center', marginTop: 8 },
+    start: { backgroundColor: c.success },
+    stop: { backgroundColor: c.danger },
+    runBtnText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
+
+    sensRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+    sensBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: c.border, alignItems: 'center' },
+    sensBtnActive: { backgroundColor: c.tabBgActive },
+    sensText: { color: c.tabText, fontWeight: '600' },
+    sensTextActive: { color: c.tabTextActive },
+
+    primaryBtn: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, marginTop: 12 },
+    primaryBtnText: { color: '#ffffff', fontWeight: '700' },
+    infoText: { color: c.text, fontSize: 16, fontWeight: '700' },
+    hintText: { color: c.textMuted, marginTop: 8, textAlign: 'center' },
+
+    section: { marginBottom: 16, borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 12, backgroundColor: c.card },
+    sectionTitle: { color: c.text, fontWeight: '700', marginBottom: 6 },
+    metaText: { color: c.textMuted, marginTop: 6 },
+
+    pagerContainer: { flex: 1 },
+    pager: { flexDirection: 'row', flex: 1 },
+    page: { flex: 1 },
+  });
+}
