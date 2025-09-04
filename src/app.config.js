@@ -4,7 +4,9 @@ export default {
     slug: "pothole-gyro",
     scheme: "potholegyro",
     orientation: "portrait",
-    newArchEnabled: true,
+    // Use classic architecture to ensure WebView works in Expo Go
+    // You can re-enable new architecture after creating a dev build
+    newArchEnabled: false,
     version: "1.0.0",
     icon: "./assets/icon.png",
     splash: {
@@ -23,7 +25,8 @@ export default {
         foregroundImage: "./assets/icon.png",
         backgroundColor: "#0b1020"
       },
-      permissions: ["ACCESS_FINE_LOCATION"]
+      permissions: ["ACCESS_FINE_LOCATION"],
+      package: "com.anonymous.potholegyro"
     },
     web: {
       favicon: "./assets/icon.png"

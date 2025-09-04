@@ -14,7 +14,7 @@ This project is a functional Expo app that detects gyroscope spikes, tags them w
 ```bash
 npm install
 # If versions mismatch, align with Expo by running:
-# npx expo install expo-sensors expo-location react-native-maps
+# npx expo install expo-sensors expo-location react-native-webview
 
 npx expo start
 ```

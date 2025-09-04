@@ -14,10 +14,11 @@
     "expo-location": "~18.0.10",
     "expo-sensors": "~14.0.2",
     "react": "18.2.0",
-    "react-native": "0.74.0",
-    "react-native-maps": "1.18.0"
+    "react-native": "0.77.3",
+    "react-native-webview": "13.13.5"
   },
   "devDependencies": {
-    "babel-preset-expo": "^11.0.0"
+    "babel-preset-expo": "^11.0.0",
+    "@react-native-community/cli": "latest"
   }
 }
