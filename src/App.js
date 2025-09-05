@@ -4,6 +4,7 @@ import MapPotholes from './components/MapPotholes';
 import EventList from './components/EventList';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
+import { registrarBacheManual } from './lib/ManualBacheService';
 
 const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
 const COOLDOWN_MS = 3000;      // min time between detections (ms)
@@ -11,6 +12,12 @@ const DELTA_MIN = { High: 0.7, Medium: 1.0, Low: 1.3 }; // min deviation from ba
 const JERK_THRESH = { High: 25, Medium: 40, Low: 60 };  // |dω/dt| threshold (rad/s^2)
 const EMA_ALPHA = 0.2;         // EMA for baseline gyro magnitude
 const VEHICLE_MIN_SPEED_MPS = 4.0; // ~14.4 km/h
+const SEVERITY_COLORS = {
+  Leve: '#10b981',   // verde
+  Media: '#f59e0b',  // amarillo
+  Severa: '#ef4444', // rojo
+};
+
 
 export default function App() {
   const [running, setRunning] = useState(false);
@@ -211,15 +218,35 @@ export default function App() {
     </View>
   );
 
+
   const RegisterScreen = () => (
-    <View style={styles.screenWrapCenter}>
-      <Text style={styles.infoText}>Registro manual de baches</Text>
-      <ScaleButton style={styles.primaryBtn} onPress={() => { /* placeholder, no-op */ }}>
-        <Text style={styles.primaryBtnText}>Registrar Nuevo Bache</Text>
-      </ScaleButton>
-      <Text style={styles.hintText}>Este botón es un placeholder y no realiza ninguna acción aún.</Text>
-    </View>
-  );
+  <View style={styles.screenWrapCenter}>
+    <Text style={styles.infoText}>Registro manual de baches</Text>
+    <ScaleButton
+      style={styles.primaryBtn}
+      onPress={() => {
+       registrarBacheManual((severity, photoUri, coords) => {
+  const newEvent = {
+    id: `${Date.now()}`,
+    ts: Date.now(),
+    lat: coords.latitude,
+    lon: coords.longitude,
+    severity,
+    image: photoUri,
+    color: SEVERITY_COLORS[severity] || '#999999', // asigna color según severidad
+    manual: true,
+  };
+  setEvents(arr => [newEvent, ...arr].slice(0, 200));
+});
+
+      }}
+    >
+      <Text style={styles.primaryBtnText}>Registrar Nuevo Bache</Text>
+    </ScaleButton>
+    <Text style={styles.hintText}>Toma una foto y clasifica la severidad del bache.</Text>
+  </View>
+);
+
 
   const SettingsScreen = () => (
     <View style={styles.screenWrapPad}>
