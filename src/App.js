@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView, ActivityIndicator } from 'react-native';
 import MapPotholes from './components/MapPotholes';
 import EventList from './components/EventList';
 import UserRegisterForm from './components/UserRegisterForm';
+import ManualRegisterForm from './components/ManualRegisterForm';
 import UserLoginForm from './components/UserLoginForm';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
 import { registrarBacheManual } from './lib/ManualBacheService';
-import { submitAutoEvent, submitManualEvent, fetchEvents, setAuthToken, me } from './lib/backendClient';
+import { submitAutoEvent, submitManualEvent, fetchEvents, setAuthToken, me, health, API_BASE } from './lib/backendClient';
 import { loadToken, saveToken, clearToken } from './lib/authStore';
 
 const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
@@ -35,6 +36,9 @@ export default function App() {
   const [userCoords, setUserCoords] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
+  const [backendChecked, setBackendChecked] = useState(false);
+  const [backendOk, setBackendOk] = useState(false);
+  const [backendMsg, setBackendMsg] = useState('');
 
   const gyroRef = useRef(null);
   const locRef = useRef(null);
@@ -52,7 +56,32 @@ export default function App() {
     return () => sub?.remove?.();
   }, []);
 
+  // Backend health check gate: runs first
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        setBackendChecked(false);
+        setBackendMsg('');
+        const res = await health();
+        if (cancelled) return;
+        const ok = res && String(res.status).toLowerCase() === 'ok';
+        setBackendOk(!!ok);
+        setBackendMsg(ok ? '' : (res && (res.error || res.db_error)) || 'Backend status not OK');
+      } catch (e) {
+        if (cancelled) return;
+        setBackendOk(false);
+        setBackendMsg(e?.message || 'Network error');
+      } finally {
+        if (!cancelled) setBackendChecked(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Initialize location + prefetch events only after backend is healthy
+  useEffect(() => {
+    if (!backendOk) return;
     locRef.current = new LocationService({
       vehicleSpeedMin: VEHICLE_MIN_SPEED_MPS,
       onUpdate: (pos) => {
@@ -67,7 +96,6 @@ export default function App() {
         setUserCoords(last.coords);
         setInitialRegion(r => ({ ...r, latitude: last.coords.latitude, longitude: last.coords.longitude }));
       }
-      // Load recent events from backend
       try {
         const items = await fetchEvents({ limit: 50 });
         const mapped = (items || []).map(row => ({
@@ -89,7 +117,7 @@ export default function App() {
     })();
 
     return () => stopAll();
-  }, []);
+  }, [backendOk]);
 
   // Load saved auth token and fetch current user
   useEffect(() => {
@@ -108,6 +136,7 @@ export default function App() {
       setAuthToken(res.token);
       await saveToken(res.token);
       setCurrentUser(res?.user || null);
+      setTab('map');
     }
   };
   const handleLogout = async () => {
@@ -265,33 +294,27 @@ export default function App() {
 
 
   const RegisterScreen = () => (
-  <View style={styles.screenWrapCenter}>
-    <Text style={styles.infoText}>Registro manual de baches</Text>
-    <ScaleButton
-      style={styles.primaryBtn}
-      onPress={() => {
-       registrarBacheManual((severity, photoUri, coords, photoBase64) => {
-  const newEvent = {
-    id: `${Date.now()}`,
-    ts: Date.now(),
-    lat: coords.latitude,
-    lon: coords.longitude,
-    severity,
-    image: photoUri,
-    color: SEVERITY_COLORS[severity] || '#999999', // asigna color según severidad
-    manual: true,
-  };
-  setEvents(arr => [newEvent, ...arr].slice(0, 200));
-  submitManualEvent({ severity, photoBase64, coords, ts: newEvent.ts }).catch(() => {});
-});
-
-      }}
-    >
-      <Text style={styles.primaryBtnText}>Registrar Nuevo Bache</Text>
-    </ScaleButton>
-    <Text style={styles.hintText}>Toma una foto y clasifica la severidad del bache.</Text>
-  </View>
-);
+    <View style={styles.screenWrapPad}>
+      <ManualRegisterForm
+        colors={colors}
+        userCoords={userCoords}
+        onSubmit={({ severity, photoBase64, coords, ts }) => {
+          const newEvent = {
+            id: `${ts}`,
+            ts,
+            lat: coords.latitude,
+            lon: coords.longitude,
+            severity,
+            color: SEVERITY_COLORS[severity] || '#999999',
+            manual: true,
+          };
+          setEvents(arr => [newEvent, ...arr].slice(0, 200));
+          submitManualEvent({ severity, photoBase64, coords, ts }).catch(() => {});
+        }}
+      />
+      <Text style={[styles.hintText, { marginTop: 10 }]}>Toma una foto, elige severidad y envía.</Text>
+    </View>
+  );
 
 
   const AuthScreen = () => {
@@ -355,6 +378,23 @@ export default function App() {
     </View>
   );
 
+  const HealthGateScreen = ({ checking, error, onRetry }) => (
+    <View style={styles.screenWrapCenter}>
+      <Text style={styles.infoText}>Conectando al backend…</Text>
+      <Text style={styles.hintText}>{API_BASE.replace(/\/$/, '')}/api/health</Text>
+      {checking ? (
+        <ActivityIndicator style={{ marginTop: 14 }} size="small" />
+      ) : error ? (
+        <>
+          <Text style={[styles.hintText, { marginTop: 12 }]}>{String(error)}</Text>
+          <ScaleButton style={[styles.primaryBtn, { marginTop: 16 }]} onPress={onRetry}>
+            <Text style={styles.primaryBtnText}>Reintentar</Text>
+          </ScaleButton>
+        </>
+      ) : null}
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar
@@ -363,7 +403,27 @@ export default function App() {
         barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'}
       />
       <Animated.View style={[styles.animatedRoot, { opacity: themeFade, backgroundColor: colors.bg }]}>        
-        {!authChecked ? null : !currentUser ? (
+        {(!backendChecked) ? (
+          <HealthGateScreen checking error={null} onRetry={() => { /* no-op while checking */ }} />
+        ) : (!backendOk) ? (
+          <HealthGateScreen checking={false} error={backendMsg || 'Fallo de conexión'} onRetry={() => {
+            // trigger a recheck
+            setBackendChecked(false);
+            setTimeout(async () => {
+              try {
+                const res = await health();
+                const ok = res && String(res.status).toLowerCase() === 'ok';
+                setBackendOk(!!ok);
+                setBackendMsg(ok ? '' : (res && (res.error || res.db_error)) || 'Backend status not OK');
+              } catch (e) {
+                setBackendOk(false);
+                setBackendMsg(e?.message || 'Network error');
+              } finally {
+                setBackendChecked(true);
+              }
+            }, 10);
+          }} />
+        ) : (!authChecked) ? null : (!currentUser) ? (
           <AuthScreen />
         ) : (
           <>

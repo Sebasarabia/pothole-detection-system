@@ -28,12 +28,17 @@ export default {
       permissions: ["ACCESS_FINE_LOCATION"],
       package: "com.anonymous.potholegyro"
     },
+    ios: {
+      supportsTablet: false,
+      bundleIdentifier: "com.anonymous.potholegyro",
+      buildNumber: "1"
+    },
     web: {
       favicon: "./assets/icon.png"
     },
     extra: {
       // Override at runtime with env: EXPO_PUBLIC_API_BASE
-      apiBase: process.env.EXPO_PUBLIC_API_BASE || 'http://localhost:8080'
+      apiBase: process.env.EXPO_PUBLIC_API_BASE || 'https://pothole-gyro.wuaze.com/'
     }
   }
 };

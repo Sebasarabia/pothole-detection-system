@@ -6,34 +6,41 @@ require_once __DIR__ . '/../Auth.php';
 
 final class EventController {
     public static function list(): void {
-        $pdo = Database::get();
+        try { $pdo = Database::get(); } catch (\Throwable $e) { Response::error('DB connection error: ' . $e->getMessage(), 500); return; }
         $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 100;
         if ($limit < 1) $limit = 1;
         if ($limit > 500) $limit = 500;
         $sinceTs = isset($_GET['since_ts']) ? (int)$_GET['since_ts'] : null;
 
-        if ($sinceTs) {
-            $stmt = $pdo->prepare('SELECT id, user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events WHERE ts >= :since_ts ORDER BY ts DESC LIMIT :limit');
-            $stmt->bindValue(':since_ts', $sinceTs, \PDO::PARAM_INT);
-            $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
-            $stmt->execute();
-        } else {
-            $stmt = $pdo->prepare('SELECT id, user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events ORDER BY ts DESC LIMIT :limit');
-            $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
-            $stmt->execute();
+        try {
+            if ($sinceTs) {
+                $stmt = $pdo->prepare('SELECT id, user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events WHERE ts >= :since_ts ORDER BY ts DESC LIMIT :limit');
+                $stmt->bindValue(':since_ts', $sinceTs, \PDO::PARAM_INT);
+                $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
+                $stmt->execute();
+            } else {
+                $stmt = $pdo->prepare('SELECT id, user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events ORDER BY ts DESC LIMIT :limit');
+                $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
+                $stmt->execute();
+            }
+            $rows = $stmt->fetchAll();
+            Response::json(['items' => $rows]);
+        } catch (\Throwable $e) {
+            Response::error('DB error: ' . $e->getMessage(), 500);
         }
-
-        $rows = $stmt->fetchAll();
-        Response::json(['items' => $rows]);
     }
 
     public static function getOne(int $id): void {
-        $pdo = Database::get();
-        $stmt = $pdo->prepare('SELECT * FROM events WHERE id = :id');
-        $stmt->execute([':id' => $id]);
-        $row = $stmt->fetch();
-        if (!$row) { Response::error('Not found', 404); return; }
-        Response::json($row);
+        try { $pdo = Database::get(); } catch (\Throwable $e) { Response::error('DB connection error: ' . $e->getMessage(), 500); return; }
+        try {
+            $stmt = $pdo->prepare('SELECT * FROM events WHERE id = :id');
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch();
+            if (!$row) { Response::error('Not found', 404); return; }
+            Response::json($row);
+        } catch (\Throwable $e) {
+            Response::error('DB error: ' . $e->getMessage(), 500);
+        }
     }
 
     public static function create(): void {
@@ -44,7 +51,7 @@ final class EventController {
             $user = Auth::requireUser();
             $userId = (int)$user['id'];
         }
-        $pdo = Database::get();
+        try { $pdo = Database::get(); } catch (\Throwable $e) { Response::error('DB connection error: ' . $e->getMessage(), 500); return; }
         $raw = file_get_contents('php://input') ?: '';
         $body = json_decode($raw, true);
         if (!is_array($body)) { Response::error('Invalid JSON body', 400); return; }
@@ -79,21 +86,26 @@ final class EventController {
             if ($imagePath === null) { Response::error('Failed to save image'); return; }
         }
 
-        $stmt = $pdo->prepare('INSERT INTO events (user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path) VALUES (:user_id, :device_id, :type, :severity, :lat, :lon, :ts, :delta, :mag, :jerk, :speed_kmh, :image_path)');
-        $stmt->execute([
-            ':user_id' => $userId,
-            ':device_id' => $devicePk,
-            ':type' => $type,
-            ':severity' => $severity,
-            ':lat' => $lat,
-            ':lon' => $lon,
-            ':ts' => $ts,
-            ':delta' => $delta,
-            ':mag' => $mag,
-            ':jerk' => $jerk,
-            ':speed_kmh' => $speedKmh,
-            ':image_path' => $imagePath,
-        ]);
+        try {
+            $stmt = $pdo->prepare('INSERT INTO events (user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path) VALUES (:user_id, :device_id, :type, :severity, :lat, :lon, :ts, :delta, :mag, :jerk, :speed_kmh, :image_path)');
+            $stmt->execute([
+                ':user_id' => $userId,
+                ':device_id' => $devicePk,
+                ':type' => $type,
+                ':severity' => $severity,
+                ':lat' => $lat,
+                ':lon' => $lon,
+                ':ts' => $ts,
+                ':delta' => $delta,
+                ':mag' => $mag,
+                ':jerk' => $jerk,
+                ':speed_kmh' => $speedKmh,
+                ':image_path' => $imagePath,
+            ]);
+        } catch (\Throwable $e) {
+            Response::error('DB error: ' . $e->getMessage(), 500);
+            return;
+        }
         $id = (int)$pdo->lastInsertId();
 
         Response::json([

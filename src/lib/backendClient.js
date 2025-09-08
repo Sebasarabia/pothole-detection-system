@@ -3,7 +3,7 @@
 
 import { Platform } from 'react-native';
 
-const API_BASE = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE)
+export const API_BASE = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE)
   ? process.env.EXPO_PUBLIC_API_BASE
   : 'https://pothole-gyro.wuaze.com';
 
@@ -41,6 +41,15 @@ async function getJson(path) {
     throw new Error(msg);
   }
   return json;
+}
+
+export async function health() {
+  try {
+    const h = await getJson('/api/health');
+    return h;
+  } catch (e) {
+    throw e;
+  }
 }
 
 export async function submitAutoEvent(evt) {
