@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView, ActivityIndicator, Linking } from 'react-native';
+import { WebView } from 'react-native-webview';
 import MapPotholes from './components/MapPotholes';
 import EventList from './components/EventList';
 import UserRegisterForm from './components/UserRegisterForm';
@@ -378,22 +379,53 @@ export default function App() {
     </View>
   );
 
-  const HealthGateScreen = ({ checking, error, onRetry }) => (
-    <View style={styles.screenWrapCenter}>
-      <Text style={styles.infoText}>Conectando al backend…</Text>
-      <Text style={styles.hintText}>{API_BASE.replace(/\/$/, '')}/api/health</Text>
-      {checking ? (
-        <ActivityIndicator style={{ marginTop: 14 }} size="small" />
-      ) : error ? (
-        <>
-          <Text style={[styles.hintText, { marginTop: 12 }]}>{String(error)}</Text>
-          <ScaleButton style={[styles.primaryBtn, { marginTop: 16 }]} onPress={onRetry}>
-            <Text style={styles.primaryBtnText}>Reintentar</Text>
-          </ScaleButton>
-        </>
-      ) : null}
-    </View>
-  );
+  const HealthGateScreen = ({ checking, error, onRetry }) => {
+    const [unlocking, setUnlocking] = useState(false);
+    const healthUrl = `${API_BASE.replace(/\/$/, '')}/api/health`;
+    return (
+      <View style={styles.screenWrapCenter}>
+        <Text style={styles.infoText}>Conectando al backend…</Text>
+        <Text style={styles.hintText}>{healthUrl}</Text>
+        {checking ? (
+          <ActivityIndicator style={{ marginTop: 14 }} size="small" />
+        ) : (
+          <>
+            {error ? (
+              <>
+                <Text style={[styles.hintText, { marginTop: 12 }]}>{String(error)}</Text>
+                <ScaleButton style={[styles.primaryBtn, { marginTop: 12 }]} onPress={onRetry}>
+                  <Text style={styles.primaryBtnText}>Reintentar</Text>
+                </ScaleButton>
+                <ScaleButton
+                  style={[styles.primaryBtn, { marginTop: 12, backgroundColor: colors.accent }]}
+                  onPress={() => setUnlocking(true)}
+                >
+                  <Text style={styles.primaryBtnText}>Desbloquear automáticamente</Text>
+                </ScaleButton>
+                <ScaleButton
+                  style={[styles.primaryBtn, { marginTop: 8, backgroundColor: colors.border }]}
+                  onPress={() => Linking.openURL(healthUrl)}
+                >
+                  <Text style={[styles.primaryBtnText, { color: colors.text }]}>Abrir en navegador</Text>
+                </ScaleButton>
+                <Text style={[styles.hintText, { marginTop: 8 }]}>Si tu hosting es InfinityFree, puede requerir un desbloqueo con una cookie.</Text>
+              </>
+            ) : null}
+            {unlocking ? (
+              <WebView
+                source={{ uri: healthUrl }}
+                onLoadEnd={() => {
+                  // give the page a moment to set cookie, then hide
+                  setTimeout(() => { setUnlocking(false); onRetry(); }, 1500);
+                }}
+                style={{ width: 1, height: 1, opacity: 0.01 }}
+              />
+            ) : null}
+          </>
+        )}
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safe}>

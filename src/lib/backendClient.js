@@ -8,6 +8,12 @@ const BASE_FROM_ENV = (typeof process !== 'undefined' && process.env && process.
 const BASE_FROM_EXTRA = (Constants?.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.apiBase) ? Constants.expoConfig.extra.apiBase : null;
 export const API_BASE = BASE_FROM_ENV || BASE_FROM_EXTRA || 'https://pothole-gyro.wuaze.com';
 
+function looksLikeInfinityFreeChallenge(text) {
+  if (!text || typeof text !== 'string') return false;
+  // InfinityFree/ByetHost injects a JS challenge page with these markers
+  return text.includes('/aes.js') || text.includes('__test=') || text.includes('This site requires Javascript to work');
+}
+
 function url(path) {
   const base = API_BASE.replace(/\/$/, '');
   let p = path.startsWith('/') ? path : `/${path}`;
@@ -37,6 +43,12 @@ async function postJson(path, body, headers = {}) {
     const msg = (json && json.error) ? json.error : `HTTP ${res.status}`;
     throw new Error(msg);
   }
+  if (json == null) {
+    if (looksLikeInfinityFreeChallenge(txt)) {
+      throw new Error('Blocked by hosting security (InfinityFree). Unlock domain, then retry.');
+    }
+    throw new Error('Invalid JSON from server');
+  }
   return json;
 }
 
@@ -48,6 +60,12 @@ async function getJson(path) {
   if (!res.ok) {
     const msg = (json && json.error) ? json.error : `HTTP ${res.status}`;
     throw new Error(msg);
+  }
+  if (json == null) {
+    if (looksLikeInfinityFreeChallenge(txt)) {
+      throw new Error('Blocked by hosting security (InfinityFree). Unlock domain, then retry.');
+    }
+    throw new Error('Invalid JSON from server');
   }
   return json;
 }
