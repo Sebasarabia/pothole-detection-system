@@ -6,7 +6,8 @@ import Constants from 'expo-constants';
 
 const BASE_FROM_ENV = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE) ? process.env.EXPO_PUBLIC_API_BASE : null;
 const BASE_FROM_EXTRA = (Constants?.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.apiBase) ? Constants.expoConfig.extra.apiBase : null;
-export const API_BASE = BASE_FROM_ENV || BASE_FROM_EXTRA || 'https://pothole-gyro.wuaze.com';
+// Default to MAMP localhost root; override via EXPO_PUBLIC_API_BASE or app.config extra
+export const API_BASE = BASE_FROM_ENV || BASE_FROM_EXTRA || 'http://localhost:80/SDB/backend/public/index.php';
 
 function looksLikeInfinityFreeChallenge(text) {
   if (!text || typeof text !== 'string') return false;
@@ -14,8 +15,8 @@ function looksLikeInfinityFreeChallenge(text) {
   return text.includes('/aes.js') || text.includes('__test=') || text.includes('This site requires Javascript to work');
 }
 
-function url(path) {
-  const base = API_BASE.replace(/\/$/, '');
+function makeUrl(base, path) {
+  base = base.replace(/\/$/, '');
   let p = path.startsWith('/') ? path : `/${path}`;
   const baseEndsWithApiIndex = /\/api\/index\.php$/i.test(base);
   const baseEndsWithApi = /\/api$/i.test(base);
@@ -26,17 +27,39 @@ function url(path) {
   return `${base}${p}`;
 }
 
+function url(path) {
+  return makeUrl(API_BASE, path);
+}
+
 let AUTH_TOKEN = null;
 export function setAuthToken(token) { AUTH_TOKEN = token || null; }
 export function getAuthToken() { return AUTH_TOKEN; }
 
 async function postJson(path, body, headers = {}) {
-  const res = await fetch(url(path), {
+  const primaryUrl = url(path);
+  let res = await fetch(primaryUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers },
     body: JSON.stringify(body),
   });
-  const txt = await res.text();
+  let txt = await res.text();
+  // Fallback for environments without rewrites: try /public/index.php and /api/index.php
+  if (res.status === 404 || (res.headers.get('Content-Type') || '').includes('text/html')) {
+    try {
+      const baseNoSlash = API_BASE.replace(/\/$/, '');
+      const alt1 = makeUrl(`${baseNoSlash}/public/index.php`, path);
+      res = await fetch(alt1, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers }, body: JSON.stringify(body) });
+      txt = await res.text();
+    } catch {}
+    if (!res.ok) {
+      try {
+        const baseNoSlash = API_BASE.replace(/\/$/, '');
+        const alt2 = makeUrl(`${baseNoSlash}/api/index.php`, path);
+        res = await fetch(alt2, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers }, body: JSON.stringify(body) });
+        txt = await res.text();
+      } catch {}
+    }
+  }
   let json = null;
   try { json = txt ? JSON.parse(txt) : null; } catch {}
   if (!res.ok) {
@@ -53,8 +76,26 @@ async function postJson(path, body, headers = {}) {
 }
 
 async function getJson(path) {
-  const res = await fetch(url(path), { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
-  const txt = await res.text();
+  const primaryUrl = url(path);
+  let res = await fetch(primaryUrl, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
+  let txt = await res.text();
+  // Fallback for environments without rewrites
+  if (res.status === 404 || (res.headers.get('Content-Type') || '').includes('text/html')) {
+    try {
+      const baseNoSlash = API_BASE.replace(/\/$/, '');
+      const alt1 = makeUrl(`${baseNoSlash}/public/index.php`, path);
+      res = await fetch(alt1, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
+      txt = await res.text();
+    } catch {}
+    if (!res.ok) {
+      try {
+        const baseNoSlash = API_BASE.replace(/\/$/, '');
+        const alt2 = makeUrl(`${baseNoSlash}/api/index.php`, path);
+        res = await fetch(alt2, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
+        txt = await res.text();
+      } catch {}
+    }
+  }
   let json = null;
   try { json = txt ? JSON.parse(txt) : null; } catch {}
   if (!res.ok) {

@@ -38,7 +38,8 @@ export default {
     },
     extra: {
       // Override at runtime with env: EXPO_PUBLIC_API_BASE
-      apiBase: process.env.EXPO_PUBLIC_API_BASE || 'https://pothole-gyro.wuaze.com/'
+      // Default to local MAMP root for backend-as-DocumentRoot
+      apiBase: process.env.EXPO_PUBLIC_API_BASE || 'http://localhost:80/SDB/backend/public/index.php',
     }
   }
 };

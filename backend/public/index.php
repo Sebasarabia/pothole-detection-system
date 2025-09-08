@@ -23,6 +23,15 @@ $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 // Normalize double slashes
 $path = preg_replace('#/+#', '/', $path);
 
+// If the app is served from a subdirectory (e.g., /SDB/backend),
+// strip any prefix before /api so routes match consistently.
+$apiPos = strpos($path, '/api');
+if ($apiPos !== false) {
+    $path = substr($path, $apiPos);
+}
+// Support /api/index.php/... by collapsing it to /api/...
+$path = preg_replace('#^/api/index\.php(?:/|$)#', '/api/', $path);
+
 // Controllers
 require_once __DIR__ . '/../src/Controllers/HealthController.php';
 require_once __DIR__ . '/../src/Controllers/EventController.php';

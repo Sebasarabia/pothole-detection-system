@@ -3,10 +3,10 @@
 
 $cfg = [
     'db' => [
-        'host' => getenv('DB_HOST') ?: 'db.example.com',
-        'name' => getenv('DB_NAME') ?: 'removed_name',
-        'user' => getenv('DB_USER') ?: 'removed_user',
-        'pass' => getenv('DB_PASS') ?: 'REMOVED_PASSWORD',
+        'host' => getenv('DB_HOST') ?: 'localhost',
+        'name' => getenv('DB_NAME') ?: 'pothole_gyro',
+        'user' => getenv('DB_USER') ?: 'root',
+        'pass' => getenv('DB_PASS') ?: 'root',
         'port' => getenv('DB_PORT') ?: '3306',
         // Use a valid MySQL charset here (not a collation)
         'charset' => getenv('DB_CHARSET') ?: 'utf8mb4',

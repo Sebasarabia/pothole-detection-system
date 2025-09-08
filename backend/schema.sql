@@ -1,11 +1,11 @@
 -- Database and tables for SDB Pothole Detector backend
 
 -- Create database (adjust name/charset as needed)
-CREATE DATABASE IF NOT EXISTS `removed_name`
+CREATE DATABASE IF NOT EXISTS `pothole_gyro`
   DEFAULT CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE `removed_name`;
+USE `pothole_gyro`;
 
 -- Devices table: optional registry of client devices
 CREATE TABLE IF NOT EXISTS `devices` (
@@ -15,6 +15,18 @@ CREATE TABLE IF NOT EXISTS `devices` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_device_uid` (`device_uid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Users table
+CREATE TABLE IF NOT EXISTS `users` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `email` VARCHAR(255) NOT NULL,
+  `name` VARCHAR(100) NULL,
+  `password_bcrypt` VARCHAR(255) NOT NULL,
+  `password_sha512` CHAR(128) NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_user_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Events table: stores pothole detection records (automatic or manual)
@@ -41,18 +53,6 @@ CREATE TABLE IF NOT EXISTS `events` (
   KEY `idx_geo` (`lat`, `lon`),
   CONSTRAINT `fk_events_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_device` FOREIGN KEY (`device_id`) REFERENCES `devices` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Users table
-CREATE TABLE IF NOT EXISTS `users` (
-  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `email` VARCHAR(255) NOT NULL,
-  `name` VARCHAR(100) NULL,
-  `password_bcrypt` VARCHAR(255) NOT NULL,
-  `password_sha512` CHAR(128) NOT NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_user_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Sessions (simple bearer tokens)

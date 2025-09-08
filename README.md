@@ -22,3 +22,7 @@ npx expo start
 ```
 
 Open in Expo Go or press 'w' for web (DevTools → Sensors → Orientation).
+
+Backend API (PHP + MySQL)
+- See `backend/README.md` for setup.
+- For local preview with XAMPP/MAMP, either point Apache DocumentRoot to `backend/public` or copy `deploy/.htaccess` to your site root to route `/api/*` and `/uploads/*`.
