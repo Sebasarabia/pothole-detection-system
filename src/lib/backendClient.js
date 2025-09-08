@@ -2,13 +2,22 @@
 // Reads base URL from Expo extra or EXPO_PUBLIC_API_BASE
 
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-export const API_BASE = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE)
-  ? process.env.EXPO_PUBLIC_API_BASE
-  : 'https://pothole-gyro.wuaze.com';
+const BASE_FROM_ENV = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE) ? process.env.EXPO_PUBLIC_API_BASE : null;
+const BASE_FROM_EXTRA = (Constants?.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.apiBase) ? Constants.expoConfig.extra.apiBase : null;
+export const API_BASE = BASE_FROM_ENV || BASE_FROM_EXTRA || 'https://pothole-gyro.wuaze.com';
 
 function url(path) {
-  return `${API_BASE.replace(/\/$/, '')}${path.startsWith('/') ? '' : '/'}${path}`;
+  const base = API_BASE.replace(/\/$/, '');
+  let p = path.startsWith('/') ? path : `/${path}`;
+  const baseEndsWithApiIndex = /\/api\/index\.php$/i.test(base);
+  const baseEndsWithApi = /\/api$/i.test(base);
+  // If base doesn't already include /api or /api/index.php, prefix it
+  if (!(baseEndsWithApi || baseEndsWithApiIndex)) {
+    p = `/api${p}`;
+  }
+  return `${base}${p}`;
 }
 
 let AUTH_TOKEN = null;
@@ -45,7 +54,7 @@ async function getJson(path) {
 
 export async function health() {
   try {
-    const h = await getJson('/api/health');
+    const h = await getJson('health');
     return h;
   } catch (e) {
     throw e;
@@ -67,7 +76,7 @@ export async function submitAutoEvent(evt) {
     platform: Platform.OS,
   };
   try {
-    await postJson('/api/events', payload);
+    await postJson('events', payload);
   } catch (e) {
     // Swallow in UI; optionally log
     console.log('submitAutoEvent failed:', e?.message || e);
@@ -89,7 +98,7 @@ export async function submitManualEvent({ severity, photoBase64, coords, ts }) {
     payload.image_mime = 'image/jpeg';
   }
   try {
-    await postJson('/api/events', payload);
+    await postJson('events', payload);
   } catch (e) {
     console.log('submitManualEvent failed:', e?.message || e);
   }
@@ -98,7 +107,7 @@ export async function submitManualEvent({ severity, photoBase64, coords, ts }) {
 export async function fetchEvents({ limit = 50 } = {}) {
   try {
     const q = typeof limit === 'number' ? `?limit=${Math.max(1, Math.min(500, Math.floor(limit)))}` : '';
-    const data = await getJson('/api/events' + q);
+    const data = await getJson('events' + q);
     return Array.isArray(data?.items) ? data.items : [];
   } catch (e) {
     console.log('fetchEvents failed:', e?.message || e);
@@ -110,15 +119,15 @@ export async function createUser({ email, password, name }) {
   if (typeof email !== 'string' || !email.includes('@')) throw new Error('Invalid email');
   if (typeof password !== 'string' || password.length < 8) throw new Error('Password too short');
   const payload = { email: email.trim().toLowerCase(), password, name: name ? String(name).trim() : null };
-  return await postJson('/api/users', payload);
+  return await postJson('users', payload);
 }
 
 export async function login({ email, password }) {
-  const res = await postJson('/api/login', { email: String(email).trim().toLowerCase(), password: String(password) });
+  const res = await postJson('login', { email: String(email).trim().toLowerCase(), password: String(password) });
   if (res && res.token) setAuthToken(res.token);
   return res;
 }
 
 export async function me() {
-  return await getJson('/api/me');
+  return await getJson('me');
 }

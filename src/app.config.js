@@ -14,12 +14,6 @@ export default {
       resizeMode: "contain",
       backgroundColor: "#0b1020"
     },
-    ios: {
-      supportsTablet: true,
-      infoPlist: {
-        NSLocationWhenInUseUsageDescription: "We use your location to tag pothole detections with coordinates."
-      }
-    },
     android: {
       adaptiveIcon: {
         foregroundImage: "./assets/icon.png",
@@ -31,7 +25,13 @@ export default {
     ios: {
       supportsTablet: false,
       bundleIdentifier: "com.anonymous.potholegyro",
-      buildNumber: "1"
+      buildNumber: "1",
+      infoPlist: {
+        NSLocationWhenInUseUsageDescription: "We use your location to tag pothole detections with coordinates.",
+        NSAppTransportSecurity: {
+          NSAllowsArbitraryLoads: true,
+        }
+      }
     },
     web: {
       favicon: "./assets/icon.png"
