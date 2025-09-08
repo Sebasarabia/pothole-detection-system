@@ -8,8 +8,10 @@ final class Database {
 
         $cfg = require __DIR__ . '/../config.php';
         $db = $cfg['db'];
+        $charset = $db['charset'] ?? 'utf8mb4';
+        $collation = $db['collation'] ?? null;
         $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=%s',
-            $db['host'], $db['port'], $db['name'], $db['charset']
+            $db['host'], $db['port'], $db['name'], $charset
         );
         $opt = [
             \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
@@ -17,7 +19,10 @@ final class Database {
             \PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,
         ];
         self::$pdo = new \PDO($dsn, $db['user'], $db['pass'], $opt);
+        if (is_string($collation) && $collation !== '') {
+            // Ensure the connection uses the desired collation
+            self::$pdo->exec("SET NAMES " . self::$pdo->quote($charset, \PDO::PARAM_STR) . " COLLATE " . $collation);
+        }
         return self::$pdo;
     }
 }
-

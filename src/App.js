@@ -2,10 +2,13 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView } from 'react-native';
 import MapPotholes from './components/MapPotholes';
 import EventList from './components/EventList';
+import UserRegisterForm from './components/UserRegisterForm';
+import UserLoginForm from './components/UserLoginForm';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
 import { registrarBacheManual } from './lib/ManualBacheService';
-import { submitAutoEvent, submitManualEvent, fetchEvents } from './lib/backendClient';
+import { submitAutoEvent, submitManualEvent, fetchEvents, setAuthToken, me } from './lib/backendClient';
+import { loadToken, saveToken, clearToken } from './lib/authStore';
 
 const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
 const COOLDOWN_MS = 3000;      // min time between detections (ms)
@@ -30,6 +33,8 @@ export default function App() {
     latitude: -17.7833, longitude: -63.1821, latitudeDelta: 0.01, longitudeDelta: 0.01,
   });
   const [userCoords, setUserCoords] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
 
   const gyroRef = useRef(null);
   const locRef = useRef(null);
@@ -85,6 +90,31 @@ export default function App() {
 
     return () => stopAll();
   }, []);
+
+  // Load saved auth token and fetch current user
+  useEffect(() => {
+    (async () => {
+      const t = await loadToken();
+      if (t) setAuthToken(t);
+      if (t) {
+        try { const data = await me(); setCurrentUser(data?.user || null); } catch {}
+      }
+      setAuthChecked(true);
+    })();
+  }, []);
+
+  const handleLoggedIn = async (res) => {
+    if (res?.token) {
+      setAuthToken(res.token);
+      await saveToken(res.token);
+      setCurrentUser(res?.user || null);
+    }
+  };
+  const handleLogout = async () => {
+    setCurrentUser(null);
+    setAuthToken(null);
+    await clearToken();
+  };
 
   const onGyroSample = ({ mag, delta, jerk, spike, dt, ts }) => {
     const deltaMin = DELTA_MIN;
@@ -264,6 +294,29 @@ export default function App() {
 );
 
 
+  const AuthScreen = () => {
+    const [which, setWhich] = useState('login');
+    return (
+      <View style={styles.screenWrapPad}>
+        <View style={styles.sensRow}>
+          <ScaleButton style={[styles.sensBtn, which === 'login' && styles.sensBtnActive]} onPress={() => setWhich('login')}>
+            <Text style={[styles.sensText, which === 'login' && styles.sensTextActive]}>Login</Text>
+          </ScaleButton>
+          <ScaleButton style={[styles.sensBtn, which === 'register' && styles.sensBtnActive]} onPress={() => setWhich('register')}>
+            <Text style={[styles.sensText, which === 'register' && styles.sensTextActive]}>Register</Text>
+          </ScaleButton>
+        </View>
+        <View style={{ marginTop: 12 }}>
+          {which === 'login' ? (
+            <UserLoginForm colors={colors} onLoggedIn={handleLoggedIn} />
+          ) : (
+            <UserRegisterForm colors={colors} />
+          )}
+        </View>
+      </View>
+    );
+  };
+
   const SettingsScreen = () => (
     <View style={styles.screenWrapPad}>
       <View style={styles.section}>
@@ -272,6 +325,15 @@ export default function App() {
           <Text style={styles.runBtnText}>{running ? 'Detener' : 'Iniciar'}</Text>
         </ScaleButton>
         <Text style={styles.metaText}>Velocidad: {(locRef.current?.speedMps ? (locRef.current.speedMps * 3.6) : 0).toFixed(1)} km/h</Text>
+      </View>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Usuario</Text>
+        <Text style={styles.metaText}>{currentUser ? (currentUser.name || currentUser.email) : '—'}</Text>
+        {currentUser && (
+          <ScaleButton style={[styles.primaryBtn, { marginTop: 8, backgroundColor: colors.danger }]} onPress={handleLogout}>
+            <Text style={styles.primaryBtnText}>Cerrar sesión</Text>
+          </ScaleButton>
+        )}
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Tema</Text>
@@ -301,22 +363,28 @@ export default function App() {
         barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'}
       />
       <Animated.View style={[styles.animatedRoot, { opacity: themeFade, backgroundColor: colors.bg }]}>        
-        {/* Pager with three screens and edge-swipe handlers */}
-        <View style={styles.pagerContainer} {...panResponder.panHandlers}>
-          <Animated.View style={[styles.pager, { width: winWidth * 3, transform: [{ translateX: pagerX }] }]}>
-            <View style={[styles.page, { width: winWidth }]}>
-              <MapScreen />
+        {!authChecked ? null : !currentUser ? (
+          <AuthScreen />
+        ) : (
+          <>
+            {/* Pager with three screens and edge-swipe handlers */}
+            <View style={styles.pagerContainer} {...panResponder.panHandlers}>
+              <Animated.View style={[styles.pager, { width: winWidth * 3, transform: [{ translateX: pagerX }] }]}>
+                <View style={[styles.page, { width: winWidth }]}>
+                  <MapScreen />
+                </View>
+                <View style={[styles.page, { width: winWidth }]}>
+                  <RegisterScreen />
+                </View>
+                <View style={[styles.page, { width: winWidth }]}>
+                  <SettingsScreen />
+                </View>
+              </Animated.View>
             </View>
-            <View style={[styles.page, { width: winWidth }]}>
-              <RegisterScreen />
-            </View>
-            <View style={[styles.page, { width: winWidth }]}>
-              <SettingsScreen />
-            </View>
-          </Animated.View>
-        </View>
 
-        <BottomBar />
+            <BottomBar />
+          </>
+        )}
       </Animated.View>
     </SafeAreaView>
   );

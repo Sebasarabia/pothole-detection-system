@@ -4,6 +4,15 @@
 
 declare(strict_types=1);
 
+// When using PHP's built-in server, let it serve existing static files
+if (PHP_SAPI === 'cli-server') {
+    $reqPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    $file = realpath(__DIR__ . $reqPath);
+    if ($file && str_starts_with($file, realpath(__DIR__)) && is_file($file)) {
+        return false; // serve the requested resource as-is
+    }
+}
+
 require_once __DIR__ . '/../src/Response.php';
 Response::cors();
 
@@ -17,6 +26,7 @@ $path = preg_replace('#/+#', '/', $path);
 // Controllers
 require_once __DIR__ . '/../src/Controllers/HealthController.php';
 require_once __DIR__ . '/../src/Controllers/EventController.php';
+require_once __DIR__ . '/../src/Controllers/UserController.php';
 
 // Simple routing
 if ($path === '/api/health' && $method === 'GET') {
@@ -33,7 +43,15 @@ if (preg_match('#^/api/events/(\d+)$#', $path, $m)) {
     if ($method === 'GET') { EventController::getOne((int)$m[1]); exit; }
 }
 
+if ($path === '/api/users' && $method === 'POST') {
+    UserController::create();
+    exit;
+}
+
+if ($path === '/api/login' && $method === 'POST') { UserController::login(); exit; }
+if ($path === '/api/me' && $method === 'GET') { UserController::me(); exit; }
+if ($path === '/api/logout' && $method === 'POST') { UserController::logout(); exit; }
+
 http_response_code(404);
 header('Content-Type: application/json; charset=utf-8');
 echo json_encode(['error' => 'Not found']);
-

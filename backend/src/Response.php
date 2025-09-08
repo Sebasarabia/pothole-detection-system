@@ -23,4 +23,3 @@ final class Response {
         self::json(['error' => $message] + $extra, $status);
     }
 }
-

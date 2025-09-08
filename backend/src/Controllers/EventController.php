@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../Database.php';
 require_once __DIR__ . '/../Response.php';
+require_once __DIR__ . '/../Auth.php';
 
 final class EventController {
     public static function list(): void {
@@ -12,12 +13,12 @@ final class EventController {
         $sinceTs = isset($_GET['since_ts']) ? (int)$_GET['since_ts'] : null;
 
         if ($sinceTs) {
-            $stmt = $pdo->prepare('SELECT id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events WHERE ts >= :since_ts ORDER BY ts DESC LIMIT :limit');
+            $stmt = $pdo->prepare('SELECT id, user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events WHERE ts >= :since_ts ORDER BY ts DESC LIMIT :limit');
             $stmt->bindValue(':since_ts', $sinceTs, \PDO::PARAM_INT);
             $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
             $stmt->execute();
         } else {
-            $stmt = $pdo->prepare('SELECT id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events ORDER BY ts DESC LIMIT :limit');
+            $stmt = $pdo->prepare('SELECT id, user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path FROM events ORDER BY ts DESC LIMIT :limit');
             $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
             $stmt->execute();
         }
@@ -36,6 +37,13 @@ final class EventController {
     }
 
     public static function create(): void {
+        $cfg = require __DIR__ . '/../../config.php';
+        $requireAuth = $cfg['features']['require_auth_events'] ?? true;
+        $userId = null;
+        if ($requireAuth) {
+            $user = Auth::requireUser();
+            $userId = (int)$user['id'];
+        }
         $pdo = Database::get();
         $raw = file_get_contents('php://input') ?: '';
         $body = json_decode($raw, true);
@@ -71,8 +79,9 @@ final class EventController {
             if ($imagePath === null) { Response::error('Failed to save image'); return; }
         }
 
-        $stmt = $pdo->prepare('INSERT INTO events (device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path) VALUES (:device_id, :type, :severity, :lat, :lon, :ts, :delta, :mag, :jerk, :speed_kmh, :image_path)');
+        $stmt = $pdo->prepare('INSERT INTO events (user_id, device_id, type, severity, lat, lon, ts, delta, mag, jerk, speed_kmh, image_path) VALUES (:user_id, :device_id, :type, :severity, :lat, :lon, :ts, :delta, :mag, :jerk, :speed_kmh, :image_path)');
         $stmt->execute([
+            ':user_id' => $userId,
             ':device_id' => $devicePk,
             ':type' => $type,
             ':severity' => $severity,
@@ -89,6 +98,7 @@ final class EventController {
 
         Response::json([
             'id' => $id,
+            'user_id' => $userId,
             'device_id' => $devicePk,
             'type' => $type,
             'severity' => $severity,
@@ -115,7 +125,10 @@ final class EventController {
 
     private static function saveImageBase64(string $b64, string $mime): ?string {
         $cfg = require __DIR__ . '/../../config.php';
-        $base = rtrim($cfg['uploads_dir'] ?? (__DIR__ . '/../../public/uploads'), '/');
+        $uploadsCfg = $cfg['uploads'] ?? [];
+        $base = rtrim($uploadsCfg['dir'] ?? ($cfg['uploads_dir'] ?? (__DIR__ . '/../../public/uploads')), '/');
+        $urlPrefix = $uploadsCfg['url_prefix'] ?? '/uploads';
+        $maxBytes = (int)($uploadsCfg['max_bytes'] ?? 0);
         $sub = date('Ymd');
         $dir = $base . '/' . $sub;
         if (!is_dir($dir)) {
@@ -123,12 +136,13 @@ final class EventController {
         }
         $data = base64_decode($b64, true);
         if ($data === false || strlen($data) < 16) return null;
+        if ($maxBytes > 0 && strlen($data) > $maxBytes) return null;
         $ext = $mime === 'image/png' ? 'png' : 'jpg';
         $name = uniqid('evt_', true) . '.' . $ext;
         $path = $dir . '/' . $name;
         if (file_put_contents($path, $data) === false) return null;
-        // return relative path from backend root to be served statically if configured
-        $rel = 'uploads/' . $sub . '/' . $name;
+        // return public path for the uploaded file
+        $rel = rtrim($urlPrefix, '/') . '/' . $sub . '/' . $name;
         return $rel;
     }
 }

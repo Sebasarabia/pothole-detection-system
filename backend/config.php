@@ -8,13 +8,34 @@ $cfg = [
         'user' => getenv('DB_USER') ?: 'removed_user',
         'pass' => getenv('DB_PASS') ?: 'REMOVED_PASSWORD',
         'port' => getenv('DB_PORT') ?: '3306',
-        'charset' => 'utf8mb4_general_ci',
+        // Use a valid MySQL charset here (not a collation)
+        'charset' => getenv('DB_CHARSET') ?: 'utf8mb4',
+        // Optional: preferred collation for connections
+        'collation' => getenv('DB_COLLATION') ?: 'utf8mb4_unicode_ci',
     ],
+    // Uploads settings (InfinityFree-friendly defaults)
+    'uploads' => [
+        // Disk directory where images are saved
+        'dir' => __DIR__ . '/public/uploads',
+        // Public URL prefix that maps to the directory above
+        'url_prefix' => '/uploads',
+        // Soft limit to avoid very large images on free hosts (bytes)
+        'max_bytes' => 2 * 1024 * 1024, // 2 MB
+    ],
+    // Backward-compat: older configs may still use 'uploads_dir'
     'uploads_dir' => __DIR__ . '/public/uploads',
+    'security' => [
+        // Optional pepper for password hashing (set via env in production)
+        'password_pepper' => getenv('PASSWORD_PEPPER') ?: '',
+    ],
+    'features' => [
+        // Require auth (Bearer token) for POST /api/events
+        'require_auth_events' => true,
+    ],
     'cors' => [
         'allow_origin' => '*', // adjust for production
         'allow_methods' => 'GET,POST,OPTIONS',
-        'allow_headers' => 'Content-Type, X-Device-Id',
+        'allow_headers' => 'Content-Type, X-Device-Id, Authorization',
     ],
 ];
 

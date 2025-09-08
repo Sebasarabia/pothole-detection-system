@@ -5,16 +5,20 @@ import { Platform } from 'react-native';
 
 const API_BASE = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE)
   ? process.env.EXPO_PUBLIC_API_BASE
-  : 'http://localhost:8080';
+  : 'https://pothole-gyro.wuaze.com';
 
 function url(path) {
   return `${API_BASE.replace(/\/$/, '')}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
+let AUTH_TOKEN = null;
+export function setAuthToken(token) { AUTH_TOKEN = token || null; }
+export function getAuthToken() { return AUTH_TOKEN; }
+
 async function postJson(path, body, headers = {}) {
   const res = await fetch(url(path), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers },
     body: JSON.stringify(body),
   });
   const txt = await res.text();
@@ -28,7 +32,7 @@ async function postJson(path, body, headers = {}) {
 }
 
 async function getJson(path) {
-  const res = await fetch(url(path));
+  const res = await fetch(url(path), { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
   const txt = await res.text();
   let json = null;
   try { json = txt ? JSON.parse(txt) : null; } catch {}
@@ -93,3 +97,19 @@ export async function fetchEvents({ limit = 50 } = {}) {
   }
 }
 
+export async function createUser({ email, password, name }) {
+  if (typeof email !== 'string' || !email.includes('@')) throw new Error('Invalid email');
+  if (typeof password !== 'string' || password.length < 8) throw new Error('Password too short');
+  const payload = { email: email.trim().toLowerCase(), password, name: name ? String(name).trim() : null };
+  return await postJson('/api/users', payload);
+}
+
+export async function login({ email, password }) {
+  const res = await postJson('/api/login', { email: String(email).trim().toLowerCase(), password: String(password) });
+  if (res && res.token) setAuthToken(res.token);
+  return res;
+}
+
+export async function me() {
+  return await getJson('/api/me');
+}
