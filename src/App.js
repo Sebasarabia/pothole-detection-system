@@ -5,11 +5,12 @@ import EventList from './components/EventList';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
 import { registrarBacheManual } from './lib/ManualBacheService';
+import { submitAutoEvent, submitManualEvent, fetchEvents } from './lib/backendClient';
 
 const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
 const COOLDOWN_MS = 3000;      // min time between detections (ms)
-const DELTA_MIN = { High: 0.7, Medium: 1.0, Low: 1.3 }; // min deviation from baseline (rad/s)
-const JERK_THRESH = { High: 25, Medium: 40, Low: 60 };  // |dω/dt| threshold (rad/s^2)
+const DELTA_MIN = 1.3;         // Low-only: min deviation from baseline (rad/s)
+const JERK_THRESH = 60;        // Low-only: |dω/dt| threshold (rad/s^2)
 const EMA_ALPHA = 0.2;         // EMA for baseline gyro magnitude
 const VEHICLE_MIN_SPEED_MPS = 4.0; // ~14.4 km/h
 const SEVERITY_COLORS = {
@@ -21,7 +22,7 @@ const SEVERITY_COLORS = {
 
 export default function App() {
   const [running, setRunning] = useState(false);
-  const [sensitivity, setSensitivity] = useState('Medium');
+  // Sensitivity selection disabled; using Low thresholds
   const [events, setEvents] = useState([]);
   const [tab, setTab] = useState('map'); // 'map' | 'register' | 'settings'
   const [themeMode, setThemeMode] = useState('light'); // 'light' | 'dark'
@@ -61,14 +62,33 @@ export default function App() {
         setUserCoords(last.coords);
         setInitialRegion(r => ({ ...r, latitude: last.coords.latitude, longitude: last.coords.longitude }));
       }
+      // Load recent events from backend
+      try {
+        const items = await fetchEvents({ limit: 50 });
+        const mapped = (items || []).map(row => ({
+          id: String(row.id ?? row.ts ?? Math.random()),
+          ts: row.ts ?? Date.now(),
+          lat: typeof row.lat === 'number' ? row.lat : null,
+          lon: typeof row.lon === 'number' ? row.lon : null,
+          delta: row.delta ?? null,
+          mag: row.mag ?? null,
+          jerk: row.jerk ?? null,
+          speedKmh: row.speed_kmh ?? row.speedKmh ?? null,
+          severity: row.severity ?? null,
+          image: row.image_path ? String(row.image_path) : null,
+          manual: row.type === 'manual',
+          color: row.severity === 'Severa' ? '#ef4444' : row.severity === 'Media' ? '#f59e0b' : row.severity === 'Leve' ? '#10b981' : undefined,
+        }));
+        if (mapped.length) setEvents(mapped);
+      } catch {}
     })();
 
     return () => stopAll();
   }, []);
 
   const onGyroSample = ({ mag, delta, jerk, spike, dt, ts }) => {
-    const deltaMin = DELTA_MIN[sensitivity] ?? DELTA_MIN.Medium;
-    const jerkMin = JERK_THRESH[sensitivity] ?? JERK_THRESH.Medium;
+    const deltaMin = DELTA_MIN;
+    const jerkMin = JERK_THRESH;
 
     const isVehicle = locRef.current?.isVehicle() ?? false;
     const speed = locRef.current?.speedMps ?? 0;
@@ -95,6 +115,8 @@ export default function App() {
         speedKmh: +(speed * 3.6).toFixed(1),
       };
       setEvents(arr => [evt, ...arr].slice(0, 200));
+      // Fire-and-forget to backend
+      submitAutoEvent(evt).catch(() => {});
     }
   };
 
@@ -126,14 +148,7 @@ export default function App() {
     );
   };
 
-  const SensitivityButton = ({ label }) => (
-    <ScaleButton
-      style={[styles.sensBtn, sensitivity === label && styles.sensBtnActive]}
-      onPress={() => setSensitivity(label)}
-    >
-      <Text style={[styles.sensText, sensitivity === label && styles.sensTextActive]}>{label}</Text>
-    </ScaleButton>
-  );
+  // SensitivityButton removed (Low-only)
 
   // Theme: manual only (light/dark), removing automatic mode
   const colors = useMemo(() => getColors(themeMode), [themeMode]);
@@ -225,7 +240,7 @@ export default function App() {
     <ScaleButton
       style={styles.primaryBtn}
       onPress={() => {
-       registrarBacheManual((severity, photoUri, coords) => {
+       registrarBacheManual((severity, photoUri, coords, photoBase64) => {
   const newEvent = {
     id: `${Date.now()}`,
     ts: Date.now(),
@@ -237,6 +252,7 @@ export default function App() {
     manual: true,
   };
   setEvents(arr => [newEvent, ...arr].slice(0, 200));
+  submitManualEvent({ severity, photoBase64, coords, ts: newEvent.ts }).catch(() => {});
 });
 
       }}
@@ -269,15 +285,7 @@ export default function App() {
         </View>
         <Text style={styles.metaText}>Actual: {themeMode}</Text>
       </View>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Sensibilidad</Text>
-        <View style={styles.sensRow}>
-          <SensitivityButton label="High" />
-          <SensitivityButton label="Medium" />
-          <SensitivityButton label="Low" />
-        </View>
-        <Text style={styles.metaText}>Solo se detecta en vehículo (≥ 14.4 km/h).</Text>
-      </View>
+      {/* Sensibilidad UI deshabilitada (modo Low único) */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Registros</Text>
         <EventList events={events} onClear={() => setEvents([])} colors={colors} />

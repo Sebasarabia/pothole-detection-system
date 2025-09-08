@@ -22,9 +22,14 @@ export async function registrarBacheManual(onSave) {
   const photo = await ImagePicker.launchCameraAsync({
     allowsEditing: true,
     quality: 0.7,
+    base64: true,
   });
 
-  if (photo.cancelled) return;
+  // Handle both pre and post v14 return shapes
+  if (photo.cancelled || photo.canceled) return;
+  const asset = Array.isArray(photo.assets) && photo.assets.length ? photo.assets[0] : photo;
+  const photoUri = asset?.uri;
+  const photoBase64 = asset?.base64;
 
   // Obtener ubicación
   const loc = await Location.getCurrentPositionAsync({});
@@ -35,9 +40,9 @@ export async function registrarBacheManual(onSave) {
     'Selecciona severidad',
     '¿Qué tan severo es el bache?',
     [
-      { text: 'Leve', onPress: () => onSave('Leve', photo.uri, coords) },
-      { text: 'Media', onPress: () => onSave('Media', photo.uri, coords) },
-      { text: 'Severa', onPress: () => onSave('Severa', photo.uri, coords) },
+      { text: 'Leve', onPress: () => onSave('Leve', photoUri, coords, photoBase64) },
+      { text: 'Media', onPress: () => onSave('Media', photoUri, coords, photoBase64) },
+      { text: 'Severa', onPress: () => onSave('Severa', photoUri, coords, photoBase64) },
       { text: 'Cancelar', style: 'cancel' },
     ],
     { cancelable: true }

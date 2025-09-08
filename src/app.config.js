@@ -30,6 +30,10 @@ export default {
     },
     web: {
       favicon: "./assets/icon.png"
+    },
+    extra: {
+      // Override at runtime with env: EXPO_PUBLIC_API_BASE
+      apiBase: process.env.EXPO_PUBLIC_API_BASE || 'http://localhost:8080'
     }
   }
 };
