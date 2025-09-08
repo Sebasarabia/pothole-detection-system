@@ -8,7 +8,7 @@ $cfg = [
         'user' => getenv('DB_USER') ?: 'removed_user',
         'pass' => getenv('DB_PASS') ?: 'REMOVED_PASSWORD',
         'port' => getenv('DB_PORT') ?: '3306',
-        'charset' => 'utf8mb4',
+        'charset' => 'utf8mb4_general_ci',
     ],
     'uploads_dir' => __DIR__ . '/public/uploads',
     'cors' => [

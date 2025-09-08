@@ -7,7 +7,7 @@ return [
         'user' => 'removed_user',
         'pass' => 'REMOVED_PASSWORD',
         'port' => '3306',
-        'charset' => 'utf8mb4',
+        'charset' => 'utf8mb4_general_ci',
     ],
     'uploads_dir' => __DIR__ . '/public/uploads',
     'cors' => [
