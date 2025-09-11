@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView, ActivityIndicator, Linking, TextInput } from 'react-native';
 import { WebView } from 'react-native-webview';
 import MapPotholes from './components/MapPotholes';
 import EventList from './components/EventList';
@@ -9,7 +9,7 @@ import UserLoginForm from './components/UserLoginForm';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
 import { registrarBacheManual } from './lib/ManualBacheService';
-import { submitAutoEvent, submitManualEvent, fetchEvents, setAuthToken, me, health, API_BASE } from './lib/backendClient';
+import { submitAutoEvent, submitManualEvent, fetchEvents, setAuthToken, me, health, getApiBase, setApiBaseOverride } from './lib/backendClient';
 import { loadToken, saveToken, clearToken } from './lib/authStore';
 
 const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
@@ -381,11 +381,56 @@ export default function App() {
 
   const HealthGateScreen = ({ checking, error, onRetry }) => {
     const [unlocking, setUnlocking] = useState(false);
-    const healthUrl = `${API_BASE.replace(/\/$/, '')}/api/health`;
+    // TESTING: API_BASE override input (remove when no longer needed)
+    const [apiBaseInput, setApiBaseInput] = useState(() => getApiBase());
+    const healthUrl = `${(apiBaseInput || getApiBase()).replace(/\/$/, '')}/api/health`;
     return (
       <View style={styles.screenWrapCenter}>
         <Text style={styles.infoText}>Conectando al backend…</Text>
         <Text style={styles.hintText}>{healthUrl}</Text>
+        {/* TESTING: API base override UI */}
+        <View style={{ width: '100%', marginTop: 12 }}>
+          <Text style={[styles.sectionTitle, { marginBottom: 6 }]}>API BASE (testing)</Text>
+          <TextInput
+            value={apiBaseInput}
+            onChangeText={setApiBaseInput}
+            placeholder="http://192.168.x.x:80/SDBdb/public/index.php"
+            placeholderTextColor={colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={{
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 8,
+              paddingVertical: 10,
+              paddingHorizontal: 12,
+              color: colors.text,
+              backgroundColor: colors.card,
+            }}
+          />
+          <Text style={[styles.hintText, { textAlign: 'left', marginTop: 6 }]}>Solo para pruebas. Se puede eliminar luego.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <ScaleButton
+              style={[styles.primaryBtn, { marginTop: 10 }]}
+              onPress={() => {
+                setApiBaseOverride(apiBaseInput);
+                onRetry?.();
+              }}
+            >
+              <Text style={styles.primaryBtnText}>Aplicar y reintentar</Text>
+            </ScaleButton>
+            <ScaleButton
+              style={[styles.primaryBtn, { marginTop: 10, backgroundColor: colors.border }]}
+              onPress={() => {
+                setApiBaseOverride(null);
+                setApiBaseInput(getApiBase());
+                onRetry?.();
+              }}
+            >
+              <Text style={[styles.primaryBtnText, { color: colors.text }]}>Restablecer</Text>
+            </ScaleButton>
+          </View>
+        </View>
         {checking ? (
           <ActivityIndicator style={{ marginTop: 14 }} size="small" />
         ) : (
