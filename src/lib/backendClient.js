@@ -7,7 +7,7 @@ import Constants from 'expo-constants';
 const BASE_FROM_ENV = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE) ? process.env.EXPO_PUBLIC_API_BASE : null;
 const BASE_FROM_EXTRA = (Constants?.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.apiBase) ? Constants.expoConfig.extra.apiBase : null;
 // Default to MAMP localhost root; override via EXPO_PUBLIC_API_BASE or app.config extra
-export const API_BASE = BASE_FROM_ENV || BASE_FROM_EXTRA || 'http://localhost:80/SDB/backend/public/index.php';
+export const API_BASE = BASE_FROM_ENV || BASE_FROM_EXTRA || 'http://localhost:80/SDBdb/public/index.php';
 
 function looksLikeInfinityFreeChallenge(text) {
   if (!text || typeof text !== 'string') return false;
