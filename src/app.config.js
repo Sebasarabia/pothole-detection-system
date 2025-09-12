@@ -16,6 +16,7 @@ export default {
     },
     android: {
       adaptiveIcon: {
+        
         foregroundImage: "./assets/icon.png",
         backgroundColor: "#0b1020"
       },
@@ -40,6 +41,9 @@ export default {
       // Override at runtime with env: EXPO_PUBLIC_API_BASE
       // Default to local MAMP root for backend-as-DocumentRoot
       apiBase: process.env.EXPO_PUBLIC_API_BASE || 'http://localhost:80/SDBdb/public/index.php',
+       "plugins": [
+    "expo-secure-store"
+  ]
     }
   }
 };
