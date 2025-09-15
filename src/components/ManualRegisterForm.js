@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image, Pressable } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import React, { useState } from "react";
+import { View, Text, StyleSheet, Image, Pressable, Alert } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+
+const PYTHON_API = "http://172.16.77.95:8000"; // tu backend FastAPI
 
 export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
   const styles = getStyles(colors);
-  const [severity, setSeverity] = useState(null); // 'Leve' | 'Media' | 'Severa'
+  const [severity, setSeverity] = useState(null);
   const [photo, setPhoto] = useState(null); // { uri, base64 }
   const [busy, setBusy] = useState(false);
   const canSubmit = !!userCoords && !!severity && !!photo?.base64 && !busy;
@@ -13,9 +15,19 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
     setBusy(true);
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') { setBusy(false); return; }
-      const res = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 0.7, base64: true });
-      if (res.canceled || res.cancelled) { setBusy(false); return; }
+      if (status !== "granted") {
+        setBusy(false);
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        quality: 0.7,
+        base64: true,
+      });
+      if (res.canceled || res.cancelled) {
+        setBusy(false);
+        return;
+      }
       const asset = Array.isArray(res.assets) && res.assets[0] ? res.assets[0] : res;
       setPhoto({ uri: asset?.uri, base64: asset?.base64 });
     } finally {
@@ -23,29 +35,89 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
     }
   };
 
+  const checkWithPython = async () => {
+    try {
+      const formData = new FormData();
+      formData.append("file", {
+        uri: photo.uri,
+        name: "bache.jpg",
+        type: "image/jpeg",
+      });
+
+      const res = await fetch(`${PYTHON_API}/predict/`, {
+        method: "POST",
+        body: formData, // NO agregar Content-Type manualmente
+      });
+
+      return await res.json();
+    } catch (err) {
+      console.error("Error llamando al backend Python:", err);
+      return null;
+    }
+  };
+
   const submit = async () => {
     if (!canSubmit) return;
     setBusy(true);
     try {
-      await onSubmit?.({ severity, photoBase64: photo.base64, coords: userCoords, ts: Date.now() });
-      // Reset for next entry
+      // 1) Verificar con Python
+      const result = await checkWithPython();
+      if (!result) {
+        Alert.alert("Error", "No se pudo verificar la imagen.");
+        return;
+      }
+
+      if (!result.es_bache) {
+        Alert.alert("No es un bache", `La foto no cumple (dist=${result.distancia.toFixed(3)})`);
+        return;
+      }
+
+      // 2) Si es bache → enviar a tu backend PHP
+      await onSubmit?.({
+        severity,
+        photoBase64: photo.base64,
+        coords: userCoords,
+        ts: Date.now(),
+      });
+
+      // Reset para nuevo registro
       setSeverity(null);
       setPhoto(null);
+      Alert.alert("Éxito", "Reporte enviado con éxito 🚀");
+
     } finally {
       setBusy(false);
     }
   };
 
   const Chip = ({ label, color }) => (
-    <Pressable onPress={() => setSeverity(label)} style={[styles.chip, severity === label && { backgroundColor: color, borderColor: color }]}> 
-      <Text style={[styles.chipText, severity === label && { color: '#fff', fontWeight: '700' }]}>{label}</Text>
+    <Pressable
+      onPress={() => setSeverity(label)}
+      style={[
+        styles.chip,
+        severity === label && { backgroundColor: color, borderColor: color },
+      ]}
+    >
+      <Text
+        style={[
+          styles.chipText,
+          severity === label && { color: "#fff", fontWeight: "700" },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Registrar bache manual</Text>
-      <Text style={styles.muted}>Ubicación: {userCoords ? `${userCoords.latitude.toFixed(5)}, ${userCoords.longitude.toFixed(5)}` : '—'}</Text>
+      <Text style={styles.muted}>
+        Ubicación:{" "}
+        {userCoords
+          ? `${userCoords.latitude.toFixed(5)}, ${userCoords.longitude.toFixed(5)}`
+          : "—"}
+      </Text>
 
       <Text style={[styles.label, { marginTop: 10 }]}>Severidad</Text>
       <View style={styles.row}>
@@ -58,40 +130,98 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
       {photo?.uri ? (
         <View style={styles.photoRow}>
           <Image source={{ uri: photo.uri }} style={styles.photo} />
-          <Pressable onPress={takePhoto} style={[styles.btnSecondary, { marginLeft: 10 }]}>
+          <Pressable
+            onPress={takePhoto}
+            style={[styles.btnSecondary, { marginLeft: 10 }]}
+          >
             <Text style={styles.btnSecondaryText}>Repetir</Text>
           </Pressable>
         </View>
       ) : (
-        <Pressable onPress={takePhoto} disabled={busy} style={[styles.btnPrimary, busy && styles.btnDisabled]}>
-          <Text style={styles.btnPrimaryText}>{busy ? 'Abriendo cámara…' : 'Tomar foto'}</Text>
+        <Pressable
+          onPress={takePhoto}
+          disabled={busy}
+          style={[styles.btnPrimary, busy && styles.btnDisabled]}
+        >
+          <Text style={styles.btnPrimaryText}>
+            {busy ? "Abriendo cámara…" : "Tomar foto"}
+          </Text>
         </Pressable>
       )}
 
-      <Pressable onPress={submit} disabled={!canSubmit} style={[styles.btnPrimary, { marginTop: 12 }, !canSubmit && styles.btnDisabled]}>
-        <Text style={styles.btnPrimaryText}>{busy ? 'Enviando…' : 'Enviar registro'}</Text>
+      <Pressable
+        onPress={submit}
+        disabled={!canSubmit}
+        style={[
+          styles.btnPrimary,
+          { marginTop: 12 },
+          !canSubmit && styles.btnDisabled,
+        ]}
+      >
+        <Text style={styles.btnPrimaryText}>
+          {busy ? "Enviando…" : "Enviar registro"}
+        </Text>
       </Pressable>
     </View>
   );
 }
 
 function getStyles(colors) {
-  const c = colors || { text: '#111', textMuted: '#666', card: '#fff', border: '#ddd', accent: '#2563eb', danger: '#dc2626', success: '#16a34a' };
+  const c = colors || {
+    text: "#111",
+    textMuted: "#666",
+    card: "#fff",
+    border: "#ddd",
+    accent: "#2563eb",
+    danger: "#dc2626",
+    success: "#16a34a",
+  };
   return StyleSheet.create({
-    card: { borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 12, backgroundColor: c.card },
-    title: { color: c.text, fontWeight: '700', fontSize: 16 },
+    card: {
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 12,
+      padding: 12,
+      backgroundColor: c.card,
+    },
+    title: { color: c.text, fontWeight: "700", fontSize: 16 },
     muted: { color: c.textMuted, marginTop: 4 },
-    label: { color: c.text, fontWeight: '700' },
-    row: { flexDirection: 'row', gap: 8, marginTop: 6 },
-    chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: c.border },
+    label: { color: c.text, fontWeight: "700" },
+    row: { flexDirection: "row", gap: 8, marginTop: 6 },
+    chip: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
     chipText: { color: c.text },
-    photoRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-    photo: { width: 120, height: 90, borderRadius: 8, borderWidth: 1, borderColor: c.border },
-    btnPrimary: { backgroundColor: c.accent, borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 6 },
-    btnPrimaryText: { color: '#fff', fontWeight: '700' },
-    btnSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },
+    photoRow: { flexDirection: "row", alignItems: "center", marginTop: 6 },
+    photo: {
+      width: 120,
+      height: 90,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    btnPrimary: {
+      backgroundColor: c.accent,
+      borderRadius: 10,
+      paddingVertical: 12,
+      alignItems: "center",
+      marginTop: 6,
+    },
+    btnPrimaryText: { color: "#fff", fontWeight: "700" },
+    btnSecondary: {
+      backgroundColor: "transparent",
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      alignItems: "center",
+    },
     btnSecondaryText: { color: c.text },
     btnDisabled: { opacity: 0.6 },
   });
 }
-
