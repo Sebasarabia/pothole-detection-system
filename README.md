@@ -4,7 +4,7 @@ React Native + Expo application for detecting and reporting potholes. The app sa
 
 ## Features
 - Automatic detection using `expo-sensors` gyroscope data, jerk and delta thresholds, and a vehicle-speed gate from the location service.
-- Manual report workflow with severity chips, camera capture, Python/ML verification, and upload to the backend.
+- Manual report workflow with severity chips, camera capture, optional Python/ML verification, and upload to the backend.
 - Leaflet map embedded in a WebView that plots the current location and detections with severity-aware styling.
 - Authenticated experience with login/registration, secure token storage, light/dark themes, and an animated tabbed layout for Map · Register · Settings.
 
@@ -74,4 +74,4 @@ The frontend calls these endpoints relative to the configured base URL:
 - **Empty map** – Leaflet loads tiles over HTTPS; allow mixed content or use HTTPS for your backend when testing on web.
 
 ## License
-See `LICENSE`.
+See [LICENSE](LICENSE).
