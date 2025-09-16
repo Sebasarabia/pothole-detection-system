@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { View, Text, StyleSheet, Image, Pressable, Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 
-const PYTHON_API = "http://172.16.77.95:8000"; // tu backend FastAPI
+// 👉 Usa la URL de ngrok en HTTPS
+const PYTHON_API = "https://712f4f3ce4c2.ngrok-free.app"; // reemplaza por tu URL actual de ngrok
 
 export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
   const styles = getStyles(colors);
@@ -35,6 +36,17 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
     }
   };
 
+  // 👉 Test simple (GET) para confirmar que la app llega al backend
+  const testBackend = async () => {
+    try {
+      const res = await fetch(`${PYTHON_API}/`);
+      const data = await res.json();
+      console.log("Respuesta GET /:", data);
+    } catch (err) {
+      console.error("Error GET al backend Python:", err);
+    }
+  };
+
   const checkWithPython = async () => {
     try {
       const formData = new FormData();
@@ -43,6 +55,8 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
         name: "bache.jpg",
         type: "image/jpeg",
       });
+
+      console.log("📡 Llamando a:", `${PYTHON_API}/predict/`);
 
       const res = await fetch(`${PYTHON_API}/predict/`, {
         method: "POST",
@@ -60,7 +74,10 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
     if (!canSubmit) return;
     setBusy(true);
     try {
-      // 1) Verificar con Python
+      // 1) Verificar conexión básica
+      await testBackend();
+
+      // 2) Verificar con Python
       const result = await checkWithPython();
       if (!result) {
         Alert.alert("Error", "No se pudo verificar la imagen.");
@@ -72,7 +89,7 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
         return;
       }
 
-      // 2) Si es bache → enviar a tu backend PHP
+      // 3) Si es bache → enviar a tu backend PHP
       await onSubmit?.({
         severity,
         photoBase64: photo.base64,
