@@ -6,7 +6,7 @@ import { getAuthToken, getDeviceId } from "../lib/backendClient";
 // 👉 Usa la URL de ngrok en HTTPS
 const PYTHON_API = "https://712f4f3ce4c2.ngrok-free.app"; // reemplaza por tu URL actual de ngrok
 
-export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
+export default function ManualRegisterForm({ colors, userCoords, onSubmit, onApproved }) {
   const styles = getStyles(colors);
   const [severity, setSeverity] = useState(null);
   const [photo, setPhoto] = useState(null); // { uri, base64 }
@@ -107,6 +107,7 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
       // Check if Python backend already inserted the data
       if (result.inserted_to_db) {
         // Data was already inserted by Python backend
+        try { onApproved && onApproved({ severity, approvedByPython: true, insertedToDb: true }); } catch (_) {}
         setSeverity(null);
         setPhoto(null);
         Alert.alert("Éxito", "Reporte enviado con éxito 🚀 (Insertado por Python backend)");
@@ -123,6 +124,7 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
         coords: userCoords,
         ts: Date.now(),
       });
+      try { onApproved && onApproved({ severity, approvedByPython: true, insertedToDb: false }); } catch (_) {}
 
       // Reset para nuevo registro
       setSeverity(null);

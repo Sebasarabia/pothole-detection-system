@@ -1,26 +1,17 @@
-// Minimal auth token persistence using expo-secure-store when available
-let memToken = null;
-let hasSecureStore = false;
-let SecureStore = null;
-try {
-  SecureStore = require('expo-secure-store');
-  hasSecureStore = !!SecureStore && typeof SecureStore.setItemAsync === 'function';
-} catch (_) {}
+// Auth token persistence with cross-platform storage
+import storage from './storage';
 
 const KEY = 'auth_token';
 
 export async function loadToken() {
-  if (hasSecureStore) {
-    try { return await SecureStore.getItemAsync(KEY); } catch (_) { return null; }
-  }
-  return memToken;
+  try { return await storage.getItem(KEY); } catch (_) { return null; }
 }
 
 export async function saveToken(token) {
-  memToken = token || null;
-  if (hasSecureStore) {
-    try { if (token) await SecureStore.setItemAsync(KEY, token); else await SecureStore.deleteItemAsync(KEY); } catch (_) {}
-  }
+  try {
+    if (token) await storage.setItem(KEY, token);
+    else await storage.removeItem(KEY);
+  } catch (_) {}
 }
 
 export async function clearToken() { await saveToken(null); }

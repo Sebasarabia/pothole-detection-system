@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, Animated, Pressable } from 'react-native';
 
-export default function EventList({ events, onClear, colors }) {
+export default function EventList({ events, onClear, colors, useVirtualized = true }) {
   const styles = getStyles(colors);
 
   const formatTime = (ts) => new Date(ts).toLocaleString();
@@ -50,6 +50,21 @@ export default function EventList({ events, onClear, colors }) {
     </View>
   );
 
+  const listBody = useVirtualized ? (
+    <FlatList
+      data={events}
+      keyExtractor={(item) => item.id}
+      renderItem={renderItem}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+    />
+  ) : (
+    <View style={{ paddingHorizontal: 16, paddingBottom: 20 }}>
+      {events.map((item) => (
+        <React.Fragment key={item.id}>{renderItem({ item })}</React.Fragment>
+      ))}
+    </View>
+  );
+
   return (
     <>
       <View style={styles.listHeader}>
@@ -58,12 +73,7 @@ export default function EventList({ events, onClear, colors }) {
           <Text style={styles.clear}>Limpiar</Text>
         </ClearButton>
       </View>
-      <FlatList
-        data={events}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
-      />
+      {listBody}
     </>
   );
 }

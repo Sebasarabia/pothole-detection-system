@@ -1,15 +1,18 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView, ActivityIndicator, Linking, TextInput } from 'react-native';
+import { View, Text, StyleSheet, Alert, Animated, Easing, Dimensions, PanResponder, Pressable, StatusBar, SafeAreaView, ActivityIndicator, Linking, TextInput, ScrollView } from 'react-native';
 import { WebView } from 'react-native-webview';
 import MapPotholes from './components/MapPotholes';
 import EventList from './components/EventList';
 import UserRegisterForm from './components/UserRegisterForm';
 import ManualRegisterForm from './components/ManualRegisterForm';
 import UserLoginForm from './components/UserLoginForm';
+import RewardsPanel from './components/RewardsPanel';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
 import { registrarBacheManual } from './lib/ManualBacheService';
 import { submitAutoEvent, submitManualEvent, fetchEvents, fetchEventsSince, setAuthToken, me, health, getApiBase, setApiBaseOverride } from './lib/backendClient';
+import { awardEvent, XpEvent, loadProgress } from './lib/progressStore';
+import { loadSettings, setThemeModePref } from './lib/settingsStore';
 import { loadToken, saveToken, clearToken } from './lib/authStore';
 
 const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
@@ -81,6 +84,25 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
 
+  // Load persisted settings (e.g., theme)
+  const themeLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const s = await loadSettings();
+        if (s && s.themeMode) setThemeMode(s.themeMode === 'dark' ? 'dark' : 'light');
+      } finally {
+        themeLoadedRef.current = true;
+      }
+    })();
+  }, []);
+
+  // Persist theme changes
+  useEffect(() => {
+    if (!themeLoadedRef.current) return;
+    setThemeModePref(themeMode).catch(() => {});
+  }, [themeMode]);
+
   // Initialize location + prefetch events only after backend is healthy
   useEffect(() => {
     if (!backendOk) return;
@@ -91,6 +113,8 @@ export default function App() {
       }
     });
     (async () => {
+      // Ensure progress store is loaded early
+      try { await loadProgress(); } catch {}
       const ok = await locRef.current.ensurePermission();
       if (!ok) Alert.alert('Location needed', 'We use your location to tag pothole detections with coordinates.');
       const last = await locRef.current.getLastKnown();
@@ -213,6 +237,7 @@ export default function App() {
       // Submit to backend and refresh from server
       submitAutoEvent(evt).then((ok) => {
         if (ok) {
+          try { awardEvent(XpEvent.AutoDetected, { ts }); } catch {}
           // Refresh events from server after successful submission
           setTimeout(() => refreshEventsFromServer(), 1000);
         }
@@ -357,6 +382,12 @@ export default function App() {
             }
           }).catch(() => {});
         }}
+        onApproved={({ severity }) => {
+          try {
+            const severe = String(severity).toLowerCase() === 'severa';
+            awardEvent(severe ? XpEvent.ManualSevereApproved : XpEvent.ManualApproved, { severity });
+          } catch {}
+        }}
       />
       <Text style={[styles.hintText, { marginTop: 10 }]}>Toma una foto, elige severidad y envía.</Text>
     </View>
@@ -387,13 +418,16 @@ export default function App() {
   };
 
   const SettingsScreen = () => (
-    <View style={styles.screenWrapPad}>
+    <ScrollView style={styles.screenWrap} contentContainerStyle={{ padding: 16 }}>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Estado</Text>
         <ScaleButton style={[styles.runBtn, running ? styles.stop : styles.start]} onPress={running ? stopAll : startAll}>
           <Text style={styles.runBtnText}>{running ? 'Detener' : 'Iniciar'}</Text>
         </ScaleButton>
         <Text style={styles.metaText}>Velocidad: {(locRef.current?.speedMps ? (locRef.current.speedMps * 3.6) : 0).toFixed(1)} km/h</Text>
+      </View>
+      <View style={styles.section}>
+        <RewardsPanel colors={colors} />
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Usuario</Text>
@@ -419,9 +453,9 @@ export default function App() {
       {/* Sensibilidad UI deshabilitada (modo Low único) */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Registros</Text>
-        <EventList events={events} onClear={() => setEvents([])} colors={colors} />
+        <EventList events={events} onClear={() => setEvents([])} colors={colors} useVirtualized={false} />
       </View>
-    </View>
+    </ScrollView>
   );
 
   const HealthGateScreen = ({ checking, error, onRetry }) => {
