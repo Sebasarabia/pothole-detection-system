@@ -211,9 +211,11 @@ export default function App() {
       };
       setEvents(arr => [evt, ...arr].slice(0, 200));
       // Submit to backend and refresh from server
-      submitAutoEvent(evt).then(() => {
-        // Refresh events from server after successful submission
-        setTimeout(() => refreshEventsFromServer(), 1000);
+      submitAutoEvent(evt).then((ok) => {
+        if (ok) {
+          // Refresh events from server after successful submission
+          setTimeout(() => refreshEventsFromServer(), 1000);
+        }
       }).catch(() => {});
     }
   };
@@ -348,9 +350,11 @@ export default function App() {
             manual: true,
           };
           setEvents(arr => [newEvent, ...arr].slice(0, 200));
-          submitManualEvent({ severity, photoBase64, coords, ts }).then(() => {
-            // Refresh events from server after successful submission
-            setTimeout(() => refreshEventsFromServer(), 1000);
+          submitManualEvent({ severity, photoBase64, coords, ts }).then((ok) => {
+            if (ok) {
+              // Refresh events from server after successful submission
+              setTimeout(() => refreshEventsFromServer(), 1000);
+            }
           }).catch(() => {});
         }}
       />

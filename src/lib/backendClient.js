@@ -68,12 +68,24 @@ let AUTH_TOKEN = null;
 export function setAuthToken(token) { AUTH_TOKEN = token || null; }
 export function getAuthToken() { return AUTH_TOKEN; }
 
+function buildAuthHeaders(extra = {}) {
+  if (AUTH_TOKEN) {
+    return {
+      Authorization: `Bearer ${AUTH_TOKEN}`,
+      'X-Authorization': `Bearer ${AUTH_TOKEN}`,
+      'X-Auth-Token': AUTH_TOKEN,
+      ...extra,
+    };
+  }
+  return { ...extra };
+}
+
 async function postJson(path, body, headers = {}) {
   const primaryUrl = url(path);
   console.log(`POST ${primaryUrl}`);
   let res = await fetch(primaryUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers },
+    headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(), ...headers },
     body: JSON.stringify(body),
   });
   let txt = await res.text();
@@ -83,7 +95,7 @@ async function postJson(path, body, headers = {}) {
       const baseNoSlash = getApiBase().replace(/\/$/, '');
       const alt1 = makeUrl(`${baseNoSlash}/public/index.php`, path);
       console.log(`POST (fallback 1) ${alt1}`);
-      res = await fetch(alt1, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers }, body: JSON.stringify(body) });
+      res = await fetch(alt1, { method: 'POST', headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(), ...headers }, body: JSON.stringify(body) });
       txt = await res.text();
     } catch {}
     if (!res.ok) {
@@ -91,7 +103,7 @@ async function postJson(path, body, headers = {}) {
         const baseNoSlash = getApiBase().replace(/\/$/, '');
         const alt2 = makeUrl(`${baseNoSlash}/api/index.php`, path);
         console.log(`POST (fallback 2) ${alt2}`);
-        res = await fetch(alt2, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers }, body: JSON.stringify(body) });
+        res = await fetch(alt2, { method: 'POST', headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(), ...headers }, body: JSON.stringify(body) });
         txt = await res.text();
       } catch {}
     }
@@ -100,9 +112,14 @@ async function postJson(path, body, headers = {}) {
   try { json = txt ? JSON.parse(txt) : null; } catch {}
   if (!res.ok) {
     if (res.status === 401) {
-      console.log('postJson Unauthorized; clearing token');
-      await clearToken();
-      setAuthToken(null);
+      const shouldClear = !(typeof path === 'string' && path.startsWith('events'));
+      if (shouldClear) {
+        console.log('postJson Unauthorized; clearing token');
+        await clearToken();
+        setAuthToken(null);
+      } else {
+        console.log('postJson Unauthorized on events; keeping token');
+      }
     }
     const msg = (json && json.error) ? json.error : `HTTP ${res.status}`;
     throw new Error(msg);
@@ -119,7 +136,7 @@ async function postJson(path, body, headers = {}) {
 async function getJson(path) {
   const primaryUrl = url(path);
   console.log(`GET ${primaryUrl}`);
-  let res = await fetch(primaryUrl, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
+  let res = await fetch(primaryUrl, { headers: buildAuthHeaders() });
   let txt = await res.text();
   // Fallback for environments without rewrites
   if (res.status === 404 || (res.headers.get('Content-Type') || '').includes('text/html')) {
@@ -127,7 +144,7 @@ async function getJson(path) {
       const baseNoSlash = getApiBase().replace(/\/$/, '');
       const alt1 = makeUrl(`${baseNoSlash}/public/index.php`, path);
       console.log(`GET (fallback 1) ${alt1}`);
-      res = await fetch(alt1, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
+      res = await fetch(alt1, { headers: buildAuthHeaders() });
       txt = await res.text();
     } catch {}
     if (!res.ok) {
@@ -135,7 +152,7 @@ async function getJson(path) {
         const baseNoSlash = getApiBase().replace(/\/$/, '');
         const alt2 = makeUrl(`${baseNoSlash}/api/index.php`, path);
         console.log(`GET (fallback 2) ${alt2}`);
-        res = await fetch(alt2, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
+        res = await fetch(alt2, { headers: buildAuthHeaders() });
         txt = await res.text();
       } catch {}
     }
@@ -171,11 +188,12 @@ export async function health() {
 
 export async function submitAutoEvent(evt) {
   // evt: { ts, lat, lon, delta, mag, jerk, speedKmh }
+  // Return true if submitted to server, false otherwise
   if (!AUTH_TOKEN) {
-    // console.log('submitAutoEvent skipped: not authenticated');
-    return;
+    // Don't hit the network if not authenticated (likely auth required in prod)
+    return false;
   }
-  if (!evt || typeof evt.lat !== 'number' || typeof evt.lon !== 'number') return;
+  if (!evt || typeof evt.lat !== 'number' || typeof evt.lon !== 'number') return false;
   const payload = {
     type: 'auto',
     lat: evt.lat,
@@ -187,17 +205,25 @@ export async function submitAutoEvent(evt) {
     speedKmh: evt.speedKmh,
     platform: Platform.OS,
     device_id: await getDeviceId(),
+    token: AUTH_TOKEN,
   };
   try {
     await postJson('events', payload);
+    return true;
   } catch (e) {
     // Swallow in UI; optionally log
     console.log('submitAutoEvent failed:', e?.message || e);
+    return false;
   }
 }
 
 export async function submitManualEvent({ severity, photoBase64, coords, ts }) {
-  if (!coords || typeof coords.latitude !== 'number' || typeof coords.longitude !== 'number') return;
+  // Return true if submitted to server, false otherwise
+  if (!AUTH_TOKEN) {
+    // Don't hit the network if not authenticated
+    return false;
+  }
+  if (!coords || typeof coords.latitude !== 'number' || typeof coords.longitude !== 'number') return false;
   const payload = {
     type: 'manual',
     severity: severity || null,
@@ -206,6 +232,7 @@ export async function submitManualEvent({ severity, photoBase64, coords, ts }) {
     ts: ts || Date.now(),
     platform: Platform.OS,
     device_id: await getDeviceId(),
+    token: AUTH_TOKEN,
   };
   if (photoBase64 && typeof photoBase64 === 'string' && photoBase64.length > 64) {
     payload.image_base64 = photoBase64;
@@ -213,8 +240,10 @@ export async function submitManualEvent({ severity, photoBase64, coords, ts }) {
   }
   try {
     await postJson('events', payload);
+    return true;
   } catch (e) {
     console.log('submitManualEvent failed:', e?.message || e);
+    return false;
   }
 }
 
