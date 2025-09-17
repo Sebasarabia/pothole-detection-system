@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet, Image, Pressable, Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { getAuthToken, getDeviceId } from "../lib/backendClient";
 
 // 👉 Usa la URL de ngrok en HTTPS
 const PYTHON_API = "https://712f4f3ce4c2.ngrok-free.app"; // reemplaza por tu URL actual de ngrok
@@ -55,6 +56,20 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
         name: "bache.jpg",
         type: "image/jpeg",
       });
+      
+      // Add additional data for database insertion
+      if (severity) formData.append("severity", severity);
+      if (userCoords) {
+        formData.append("lat", userCoords.latitude.toString());
+        formData.append("lon", userCoords.longitude.toString());
+      }
+      
+      // Add device and auth info
+      const deviceId = await getDeviceId();
+      const authToken = getAuthToken();
+      if (deviceId) formData.append("device_id", deviceId);
+      formData.append("platform", "react-native");
+      if (authToken) formData.append("auth_token", authToken);
 
       console.log("📡 Llamando a:", `${PYTHON_API}/predict/`);
 
@@ -89,7 +104,19 @@ export default function ManualRegisterForm({ colors, userCoords, onSubmit }) {
         return;
       }
 
-      // 3) Si es bache → enviar a tu backend PHP
+      // Check if Python backend already inserted the data
+      if (result.inserted_to_db) {
+        // Data was already inserted by Python backend
+        setSeverity(null);
+        setPhoto(null);
+        Alert.alert("Éxito", "Reporte enviado con éxito 🚀 (Insertado por Python backend)");
+        return;
+      } else if (result.db_error) {
+        // Python backend tried to insert but failed, fall back to frontend insertion
+        console.log("Python backend insertion failed:", result.db_error);
+      }
+
+      // 3) Si es bache → enviar a tu backend PHP (fallback)
       await onSubmit?.({
         severity,
         photoBase64: photo.base64,

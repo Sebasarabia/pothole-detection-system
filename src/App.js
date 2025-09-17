@@ -9,7 +9,7 @@ import UserLoginForm from './components/UserLoginForm';
 import { GyroService } from './lib/GyroService';
 import { LocationService } from './lib/LocationService';
 import { registrarBacheManual } from './lib/ManualBacheService';
-import { submitAutoEvent, submitManualEvent, fetchEvents, setAuthToken, me, health, getApiBase, setApiBaseOverride } from './lib/backendClient';
+import { submitAutoEvent, submitManualEvent, fetchEvents, fetchEventsSince, setAuthToken, me, health, getApiBase, setApiBaseOverride } from './lib/backendClient';
 import { loadToken, saveToken, clearToken } from './lib/authStore';
 
 const UPDATE_INTERVAL_MS = 50; // gyro sample period (ms)
@@ -17,7 +17,7 @@ const COOLDOWN_MS = 3000;      // min time between detections (ms)
 const DELTA_MIN = 1.3;         // Low-only: min deviation from baseline (rad/s)
 const JERK_THRESH = 60;        // Low-only: |dω/dt| threshold (rad/s^2)
 const EMA_ALPHA = 0.2;         // EMA for baseline gyro magnitude
-const VEHICLE_MIN_SPEED_MPS = 4.0; // ~14.4 km/h
+const VEHICLE_MIN_SPEED_MPS = 0; // ~14.4 km/h
 const SEVERITY_COLORS = {
   Leve: '#10b981',   // verde
   Media: '#f59e0b',  // amarillo
@@ -44,6 +44,7 @@ export default function App() {
   const gyroRef = useRef(null);
   const locRef = useRef(null);
   const lastEventTsRef = useRef(0);
+  const lastRefreshTsRef = useRef(0);
 
   // Fade animation when theme changes
   const themeFade = useRef(new Animated.Value(1)).current;
@@ -117,8 +118,18 @@ export default function App() {
       } catch {}
     })();
 
-    return () => stopAll();
-  }, [backendOk]);
+    // Set up periodic refresh of events every 30 seconds
+    const refreshInterval = setInterval(() => {
+      if (backendOk && currentUser) {
+        refreshEventsFromServer();
+      }
+    }, 30000);
+
+    return () => {
+      stopAll();
+      clearInterval(refreshInterval);
+    };
+  }, [backendOk, currentUser]);
 
   // Load saved auth token and fetch current user
   useEffect(() => {
@@ -144,6 +155,30 @@ export default function App() {
     setCurrentUser(null);
     setAuthToken(null);
     await clearToken();
+  };
+
+  const refreshEventsFromServer = async () => {
+    try {
+      const items = await fetchEvents({ limit: 50 });
+      const mapped = (items || []).map(row => ({
+        id: String(row.id ?? row.ts ?? Math.random()),
+        ts: row.ts ?? Date.now(),
+        lat: typeof row.lat === 'number' ? row.lat : null,
+        lon: typeof row.lon === 'number' ? row.lon : null,
+        delta: row.delta ?? null,
+        mag: row.mag ?? null,
+        jerk: row.jerk ?? null,
+        speedKmh: row.speed_kmh ?? row.speedKmh ?? null,
+        severity: row.severity ?? null,
+        image: row.image_path ? String(row.image_path) : null,
+        manual: row.type === 'manual',
+        color: row.severity === 'Severa' ? '#ef4444' : row.severity === 'Media' ? '#f59e0b' : row.severity === 'Leve' ? '#10b981' : undefined,
+      }));
+      setEvents(mapped);
+      lastRefreshTsRef.current = Date.now();
+    } catch (e) {
+      console.log('Failed to refresh events:', e?.message || e);
+    }
   };
 
   const onGyroSample = ({ mag, delta, jerk, spike, dt, ts }) => {
@@ -175,8 +210,11 @@ export default function App() {
         speedKmh: +(speed * 3.6).toFixed(1),
       };
       setEvents(arr => [evt, ...arr].slice(0, 200));
-      // Fire-and-forget to backend
-      submitAutoEvent(evt).catch(() => {});
+      // Submit to backend and refresh from server
+      submitAutoEvent(evt).then(() => {
+        // Refresh events from server after successful submission
+        setTimeout(() => refreshEventsFromServer(), 1000);
+      }).catch(() => {});
     }
   };
 
@@ -310,7 +348,10 @@ export default function App() {
             manual: true,
           };
           setEvents(arr => [newEvent, ...arr].slice(0, 200));
-          submitManualEvent({ severity, photoBase64, coords, ts }).catch(() => {});
+          submitManualEvent({ severity, photoBase64, coords, ts }).then(() => {
+            // Refresh events from server after successful submission
+            setTimeout(() => refreshEventsFromServer(), 1000);
+          }).catch(() => {});
         }}
       />
       <Text style={[styles.hintText, { marginTop: 10 }]}>Toma una foto, elige severidad y envía.</Text>

@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 
 export class LocationService {
-  constructor({ accuracy = Location.Accuracy.Balanced, timeInterval = 1000, distanceInterval = 5, onUpdate, speedAlpha = 0.2, vehicleSpeedMin = 4.0 }) {
+  constructor({ accuracy = Location.Accuracy.Balanced, timeInterval = 1000, distanceInterval = 5, onUpdate, speedAlpha = 0.2, vehicleSpeedMin = 0.0 }) {
     this.accuracy = accuracy;
     this.timeInterval = timeInterval;
     this.distanceInterval = distanceInterval;

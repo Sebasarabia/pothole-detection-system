@@ -3,6 +3,8 @@
 
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import { clearToken } from './authStore';
 
 const BASE_FROM_ENV = (typeof process !== 'undefined' && process.env && process.env.EXPO_PUBLIC_API_BASE) ? process.env.EXPO_PUBLIC_API_BASE : null;
 const BASE_FROM_EXTRA = (Constants?.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.apiBase) ? Constants.expoConfig.extra.apiBase : null;
@@ -20,6 +22,24 @@ export function setApiBaseOverride(url) {
 }
 export function getApiBase() {
   return API_BASE_OVERRIDE || API_BASE;
+}
+
+// Generate a unique device ID for this device
+export async function getDeviceId() {
+  try {
+    // Try to get a unique device ID
+    if (Device.isDevice) {
+      const deviceId = await Device.getDeviceIdAsync?.() || Device.osInternalBuildId || Device.osBuildId;
+      if (deviceId) return deviceId;
+    }
+    
+    // Fallback to a combination of platform and other identifiers
+    const fallbackId = `${Platform.OS}-${Constants.deviceId || Constants.sessionId || 'unknown'}`;
+    return fallbackId;
+  } catch (e) {
+    // Ultimate fallback
+    return `${Platform.OS}-${Date.now()}`;
+  }
 }
 
 function looksLikeInfinityFreeChallenge(text) {
@@ -50,6 +70,7 @@ export function getAuthToken() { return AUTH_TOKEN; }
 
 async function postJson(path, body, headers = {}) {
   const primaryUrl = url(path);
+  console.log(`POST ${primaryUrl}`);
   let res = await fetch(primaryUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers },
@@ -61,6 +82,7 @@ async function postJson(path, body, headers = {}) {
     try {
       const baseNoSlash = getApiBase().replace(/\/$/, '');
       const alt1 = makeUrl(`${baseNoSlash}/public/index.php`, path);
+      console.log(`POST (fallback 1) ${alt1}`);
       res = await fetch(alt1, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers }, body: JSON.stringify(body) });
       txt = await res.text();
     } catch {}
@@ -68,6 +90,7 @@ async function postJson(path, body, headers = {}) {
       try {
         const baseNoSlash = getApiBase().replace(/\/$/, '');
         const alt2 = makeUrl(`${baseNoSlash}/api/index.php`, path);
+        console.log(`POST (fallback 2) ${alt2}`);
         res = await fetch(alt2, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : {}), ...headers }, body: JSON.stringify(body) });
         txt = await res.text();
       } catch {}
@@ -76,6 +99,11 @@ async function postJson(path, body, headers = {}) {
   let json = null;
   try { json = txt ? JSON.parse(txt) : null; } catch {}
   if (!res.ok) {
+    if (res.status === 401) {
+      console.log('postJson Unauthorized; clearing token');
+      await clearToken();
+      setAuthToken(null);
+    }
     const msg = (json && json.error) ? json.error : `HTTP ${res.status}`;
     throw new Error(msg);
   }
@@ -90,6 +118,7 @@ async function postJson(path, body, headers = {}) {
 
 async function getJson(path) {
   const primaryUrl = url(path);
+  console.log(`GET ${primaryUrl}`);
   let res = await fetch(primaryUrl, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
   let txt = await res.text();
   // Fallback for environments without rewrites
@@ -97,6 +126,7 @@ async function getJson(path) {
     try {
       const baseNoSlash = getApiBase().replace(/\/$/, '');
       const alt1 = makeUrl(`${baseNoSlash}/public/index.php`, path);
+      console.log(`GET (fallback 1) ${alt1}`);
       res = await fetch(alt1, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
       txt = await res.text();
     } catch {}
@@ -104,6 +134,7 @@ async function getJson(path) {
       try {
         const baseNoSlash = getApiBase().replace(/\/$/, '');
         const alt2 = makeUrl(`${baseNoSlash}/api/index.php`, path);
+        console.log(`GET (fallback 2) ${alt2}`);
         res = await fetch(alt2, { headers: AUTH_TOKEN ? { Authorization: `Bearer ${AUTH_TOKEN}` } : undefined });
         txt = await res.text();
       } catch {}
@@ -112,6 +143,11 @@ async function getJson(path) {
   let json = null;
   try { json = txt ? JSON.parse(txt) : null; } catch {}
   if (!res.ok) {
+    if (res.status === 401) {
+      console.log('getJson Unauthorized; clearing token');
+      await clearToken();
+      setAuthToken(null);
+    }
     const msg = (json && json.error) ? json.error : `HTTP ${res.status}`;
     throw new Error(msg);
   }
@@ -135,6 +171,10 @@ export async function health() {
 
 export async function submitAutoEvent(evt) {
   // evt: { ts, lat, lon, delta, mag, jerk, speedKmh }
+  if (!AUTH_TOKEN) {
+    // console.log('submitAutoEvent skipped: not authenticated');
+    return;
+  }
   if (!evt || typeof evt.lat !== 'number' || typeof evt.lon !== 'number') return;
   const payload = {
     type: 'auto',
@@ -146,6 +186,7 @@ export async function submitAutoEvent(evt) {
     jerk: evt.jerk,
     speedKmh: evt.speedKmh,
     platform: Platform.OS,
+    device_id: await getDeviceId(),
   };
   try {
     await postJson('events', payload);
@@ -164,6 +205,7 @@ export async function submitManualEvent({ severity, photoBase64, coords, ts }) {
     lon: coords.longitude,
     ts: ts || Date.now(),
     platform: Platform.OS,
+    device_id: await getDeviceId(),
   };
   if (photoBase64 && typeof photoBase64 === 'string' && photoBase64.length > 64) {
     payload.image_base64 = photoBase64;
@@ -187,6 +229,17 @@ export async function fetchEvents({ limit = 50 } = {}) {
   }
 }
 
+export async function fetchEventsSince(timestamp, { limit = 50 } = {}) {
+  try {
+    const q = `?since_ts=${timestamp}&limit=${Math.max(1, Math.min(500, Math.floor(limit)))}`;
+    const data = await getJson('events' + q);
+    return Array.isArray(data?.items) ? data.items : [];
+  } catch (e) {
+    console.log('fetchEventsSince failed:', e?.message || e);
+    return [];
+  }
+}
+
 export async function createUser({ email, password, name }) {
   if (typeof email !== 'string' || !email.includes('@')) throw new Error('Invalid email');
   if (typeof password !== 'string' || password.length < 8) throw new Error('Password too short');
@@ -195,7 +248,13 @@ export async function createUser({ email, password, name }) {
 }
 
 export async function login({ email, password }) {
-  const res = await postJson('login', { email: String(email).trim().toLowerCase(), password: String(password) });
+  const deviceId = await getDeviceId();
+  const res = await postJson('login', { 
+    email: String(email).trim().toLowerCase(), 
+    password: String(password),
+    device_id: deviceId,
+    platform: Platform.OS
+  });
   if (res && res.token) setAuthToken(res.token);
   return res;
 }
