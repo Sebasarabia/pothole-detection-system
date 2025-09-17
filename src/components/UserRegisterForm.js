@@ -48,12 +48,12 @@ export default function UserRegisterForm({ colors }) {
 function getStyles(colors) {
   const c = colors || { text: '#111', textMuted: '#666', card: '#fff', border: '#ddd', accent: '#2563eb', danger: '#dc2626', success: '#16a34a' };
   return StyleSheet.create({
-    card: { borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 12, backgroundColor: c.card },
-    title: { color: c.text, fontWeight: '700', marginBottom: 8 },
-    label: { color: c.text, marginTop: 8, marginBottom: 4 },
-    input: { borderWidth: 1, borderColor: c.border, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 12, color: c.text },
+    card: { borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, backgroundColor: c.card },
+    title: { color: c.text, fontWeight: '800', marginBottom: 8 },
+    label: { color: c.text, marginTop: 8, marginBottom: 4, fontWeight: '700' },
+    input: { borderWidth: 1, borderColor: c.border, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, color: c.text },
     placeholderColor: { color: colors?.textMuted || '#888' },
-    btn: { backgroundColor: c.accent, borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 12 },
+    btn: { backgroundColor: c.accent, borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginTop: 12 },
     btnDisabled: { opacity: 0.6 },
     btnText: { color: '#fff', fontWeight: '700' },
     status: { marginTop: 10 },

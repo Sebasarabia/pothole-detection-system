@@ -31,10 +31,10 @@ export default function MapPotholes({ region, initialRegion, onRegionChangeCompl
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <style>
-  html, body, #map { height: 100%; margin: 0; padding: 0; background: #f0f2f7; }
+  html, body, #map { height: 100%; margin: 0; padding: 0; background: #f8fafc; }
   #map { touch-action: none; }
   .leaflet-container { font: 12px/1.4 -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
-  .user-dot { width: 10px; height: 10px; margin-left: -5px; margin-top: -5px; background: #7b61ff; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,0.25); }
+  .user-dot { width: 10px; height: 10px; margin-left: -5px; margin-top: -5px; background: #3b82f6; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,0.25); }
 </style>
 </head>
 <body>

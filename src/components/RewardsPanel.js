@@ -66,20 +66,20 @@ function getStyles(colors) {
     accent: '#2563eb',
   };
   return StyleSheet.create({
-    card: { borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 12, backgroundColor: c.card, marginBottom: 16 },
-    title: { color: c.text, fontWeight: '700', marginBottom: 6 },
+    card: { borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, backgroundColor: c.card, marginBottom: 16 },
+    title: { color: c.text, fontWeight: '800', marginBottom: 6 },
     levelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    levelText: { color: c.text, fontWeight: '800' },
-    xpText: { color: c.textMuted, fontWeight: '600' },
+    levelText: { color: c.text, fontWeight: '900' },
+    xpText: { color: c.textMuted, fontWeight: '700' },
     progressBarWrap: { height: 10, backgroundColor: c.border, borderRadius: 999, overflow: 'hidden', marginTop: 8 },
     progressBar: { height: 10, backgroundColor: c.accent },
     streakRow: { marginTop: 10 },
     streakText: { color: c.text, fontWeight: '700' },
     badgesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-    badge: { borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center' },
+    badge: { borderWidth: 1, borderColor: c.border, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, alignItems: 'center' },
     badgeEmoji: { fontSize: 18 },
-    badgeTitle: { color: c.text, fontWeight: '600', marginTop: 4, maxWidth: 120 },
-    muted: { color: c.textMuted, marginTop: 6 },
+    badgeTitle: { color: c.text, fontWeight: '700', marginTop: 4, maxWidth: 120 },
+    muted: { color: c.textMuted, marginTop: 6, fontSize: 13 },
   });
 }
 
