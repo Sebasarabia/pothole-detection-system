@@ -1,0 +1,57 @@
+# Local development: copy .env.example to .env, set the passwords, then `docker compose up --build`.
+name: pothole-detection-system
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: pothole_detection
+      MYSQL_USER: pothole
+      MYSQL_PASSWORD: ${DB_PASS:?Set DB_PASS in .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      # Over TCP: the temporary server used during the first start does not count.
+      test: ["CMD-SHELL", 'mysqladmin ping -h 127.0.0.1 -u"$$MYSQL_USER" -p"$$MYSQL_PASSWORD" --silent']
+      interval: 5s
+      retries: 30
+    networks: [internal]
+
+  api:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_NAME: pothole_detection
+      DB_USER: pothole
+      DB_PASS: ${DB_PASS:?Set DB_PASS in .env}
+      ML_SERVICE_URL: http://ml:8000
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+    ports:
+      # Reachable only from this computer. Set API_BIND=0.0.0.0 to test with a phone on your Wi-Fi.
+      - "${API_BIND:-127.0.0.1}:8080:8080"
+    volumes:
+      - uploads:/app/public/uploads
+    depends_on:
+      db: { condition: service_healthy }
+      ml: { condition: service_healthy }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [internal, public]
+
+  ml:
+    build: ./ml
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [internal]
+
+networks:
+  internal: { internal: true }
+  public:
+
+volumes:
+  db-data:
+  uploads:
