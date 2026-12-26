@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput } from 'react-native';
 import { Button } from '../components/Buttons';
-import { getApiBase, setApiBase } from '../lib/apiClient';
+import { getApiBase, setApiBase, setAuthToken } from '../lib/apiClient';
+import { clearToken } from '../lib/authStore';
 
 export default function ConnectionScreen({ theme, checking, onRetry }) {
   const { styles, colors } = theme;
@@ -33,8 +34,13 @@ export default function ConnectionScreen({ theme, checking, onRetry }) {
       <Button
         theme={theme}
         title="Reintentar"
-        onPress={() => {
-          if (__DEV__) setApiBase(address);
+        onPress={async () => {
+          if (__DEV__ && address !== getApiBase()) {
+            // The session belongs to the old server. Never send it to another one.
+            setAuthToken(null);
+            await clearToken();
+            setApiBase(address);
+          }
           onRetry();
         }}
       />

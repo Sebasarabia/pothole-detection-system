@@ -64,7 +64,8 @@ async function request(method, path, body) {
     });
     data = await response.json();
   } catch {
-    throw new ApiError('network', response?.status ?? 0);
+    // A proxy can answer 401 without JSON; that still means the session ended.
+    if (response?.status !== 401) throw new ApiError('network', response?.status ?? 0);
   } finally {
     clearTimeout(timer);
   }
@@ -73,7 +74,7 @@ async function request(method, path, body) {
       authToken = null;
       onUnauthorized?.();
     }
-    throw new ApiError(data?.code, response.status);
+    throw new ApiError(data?.code ?? (response.status === 401 && 'unauthorized'), response.status);
   }
   return data;
 }

@@ -58,8 +58,13 @@ export function useDetection({ onPosition, onEvent }) {
       Alert.alert('Falta tu ubicación', 'Sin ella no se puede marcar un bache en el mapa.');
       return;
     }
-    gyro.start();
-    setRunning(true);
+    try {
+      gyro.start();
+      setRunning(true);
+    } catch {
+      stop();
+      Alert.alert('Sin sensor', 'No se pudo usar el giroscopio de este teléfono.');
+    }
   }, [stop]);
 
   useEffect(() => stop, [stop]);

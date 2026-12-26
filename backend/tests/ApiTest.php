@@ -123,6 +123,16 @@ final class ApiTest extends TestCase
         self::assertStringNotContainsString('$04$', (string) self::$pdo->query('SELECT password_hash FROM users')->fetchColumn());
     }
 
+    public function testLongBcryptPasswordKeepsWorkingAsBefore(): void
+    {
+        $start = str_repeat('0123456789ab', 6);
+        self::$pdo->prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)')
+            ->execute(['long@example.com', password_hash($start, PASSWORD_BCRYPT, ['cost' => 4])]);
+        foreach (['-typed-more', ''] as $end) {
+            self::assertSame(200, self::call('POST', '/api/login', ['email' => 'long@example.com', 'password' => $start . $end])[0]);
+        }
+    }
+
     public function testLoginGivesNoHintsAndIsRateLimited(): void
     {
         $this->login();

@@ -24,7 +24,6 @@ final class PotholeVerifier
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_TIMEOUT => $ml['timeout_seconds'],
-            CURLOPT_PROTOCOLS_STR => 'http,https',
         ]);
         $response = curl_exec($curl);
         $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);

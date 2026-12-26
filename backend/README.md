@@ -24,7 +24,7 @@ Use environment variables, or copy `config.local.example.php` to `config.local.p
 | `DB_USER`, `DB_PASS` | none | Use an account that can only reach this database |
 | `ML_SERVICE_URL` | empty | Photo checker. Empty: photos are not checked |
 | `CORS_ALLOWED_ORIGINS` | empty | Browser origins, comma separated |
-| `UPLOADS_DIR` | `public/uploads` | Must be writable |
+| `UPLOADS_DIR` | `public/uploads` | Must be writable. If you change it, make the web server show that folder as `/uploads` and copy its `.htaccess` |
 
 ## Shared hosting (Apache)
 

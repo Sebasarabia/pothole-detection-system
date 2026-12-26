@@ -20,7 +20,7 @@ describe('distanceMeters', () => {
 
 describe('PotholeDetector', () => {
   const bump = { mag: 2, delta: 1.5, jerk: 80, ts: 10000 };
-  const driving = { coords: HERE, speedMps: 10 };
+  const driving = { coords: HERE, speedMps: 10, timestamp: 9000 };
 
   it('reports a bump at the current position', () => {
     expect(new PotholeDetector().detect(bump, driving)).toMatchObject({
@@ -33,6 +33,7 @@ describe('PotholeDetector', () => {
   it.each([
     ['walking', bump, { ...driving, speedMps: 1.4 }],
     ['no position', bump, { ...driving, coords: null }],
+    ['an old position', { ...bump, ts: 20000 }, driving],
     ['a smooth turn', { ...bump, jerk: 10 }, driving],
     ['a small movement', { ...bump, delta: 0.2 }, driving],
   ])('ignores %s', (_, sample, state) => {
@@ -41,6 +42,7 @@ describe('PotholeDetector', () => {
 
   it('waits 3 seconds and 10 meters between potholes', () => {
     const detector = new PotholeDetector();
+    driving.timestamp = 18000;
     const east = { ...driving, coords: at(-17.7833, -63.1811) };
     expect(detector.detect(bump, driving)).not.toBeNull();
     expect(detector.detect({ ...bump, ts: 12000 }, east)).toBeNull();

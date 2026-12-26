@@ -130,11 +130,11 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    // Ends the session on the server too. Without internet it still ends on this phone.
-    await logout().catch(() => {});
+    // Also ends the session on the server, without making the user wait for the answer.
+    logout().catch(() => {});
     setAuthToken(null);
-    await clearToken();
     setUser(null);
+    await clearToken();
   };
 
   const changeTheme = (mode) => {

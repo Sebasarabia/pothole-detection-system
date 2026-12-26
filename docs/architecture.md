@@ -13,6 +13,7 @@ One repository holds three parts that are released together. Only the API is pub
    | Sudden change (`jerk`) | 60 rad/s² or more |
    | Different from the average (`delta`) | 1.3 rad/s or more |
    | Speed | 4 m/s (14 km/h) or more |
+   | Age of the GPS position | 5 seconds or less |
    | Time since the last bump | more than 3 seconds |
    | Distance from the last pothole | 10 meters or more |
 
@@ -29,6 +30,9 @@ that moves in its holder can trigger them.
 3. If `ML_SERVICE_URL` is set, the API asks the photo checker. A photo that does not look like a
    pothole is rejected (`422`). If the checker is down, the report is refused (`503`).
 4. The API stores the photo and the event.
+
+The app always sends a photo. The API also accepts a manual report without one and marks it
+`not_checked`.
 
 ## Decisions
 

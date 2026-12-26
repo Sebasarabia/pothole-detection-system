@@ -12,7 +12,7 @@ use PotholeDetection\Response;
 
 $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 
-if (PHP_SAPI === 'cli-server' && preg_match('#^/uploads/\d{8}/[a-f0-9]{32}\.jpg$#', $path) === 1) {
+if (PHP_SAPI === 'cli-server' && preg_match('#^/uploads/\d{8}/([a-f0-9]{32}\.jpg|evt_[a-f0-9.]+\.(jpg|png))$#', $path) === 1) {
     return false; // The development server sends the file itself.
 }
 

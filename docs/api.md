@@ -48,4 +48,5 @@ if there was no photo or no checker. It does not mean that a person confirmed th
 | Log in | 30 per 15 minutes for each IP address, 50 per hour for each email |
 | Create events | 600 per hour for each user, 60 of them with a photo |
 
-Above a limit the API answers `429` with a `Retry-After` header.
+The counters start again at fixed times, for example every full hour, so a short burst around that
+moment can reach twice the limit. Above a limit the API answers `429` with a `Retry-After` header.

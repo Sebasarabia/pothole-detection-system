@@ -81,7 +81,9 @@ def test_api_accepts_and_rejects():
         assert body["is_pothole"] is True
         assert body["distance"] == pytest.approx(0, abs=1e-5)
         assert api.post("/predict", files={"file": b"nope"}).status_code == 400
-        assert api.post("/predict", files={"file": b"x" * (MAX_BYTES + 1)}).status_code == 413
+        for size in (MAX_BYTES + 1, MAX_BYTES + 20_000):
+            assert api.post("/predict", files={"file": b"x" * size}).status_code == 413
+        assert api.post("/predict", content=iter([b"no length"])).status_code == 411
     with client(np.eye(1280)[0]) as api:
         assert api.post("/predict", files={"file": photo()}).json()["is_pothole"] is False
 

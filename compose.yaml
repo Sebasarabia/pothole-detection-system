@@ -14,7 +14,7 @@ services:
       - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     healthcheck:
       # Over TCP: the temporary server used during the first start does not count.
-      test: ["CMD-SHELL", 'mysqladmin ping -h 127.0.0.1 -u"$$MYSQL_USER" -p"$$MYSQL_PASSWORD" --silent']
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u"$$MYSQL_USER" -e "SELECT 1" "$$MYSQL_DATABASE"']
       interval: 5s
       retries: 30
     networks: [internal]
@@ -43,7 +43,7 @@ services:
   ml:
     build: ./ml
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=64m"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     networks: [internal]

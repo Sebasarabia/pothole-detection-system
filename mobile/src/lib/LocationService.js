@@ -22,13 +22,13 @@ export class LocationService {
     this.onUpdate = onUpdate;
     this.coords = null;
     this.speedMps = 0;
-    this._timestamp = 0;
+    this.timestamp = 0;
     this._subscription = null;
     this._stopped = false;
   }
 
   async start() {
-    if (!(await hasPermission())) return false;
+    if (!(await hasPermission()) || this._stopped) return false;
     const subscription = await Location.watchPositionAsync(
       // "Balanced" can be about 100 m off, too much to place a pothole.
       { accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 0 },
@@ -46,9 +46,10 @@ export class LocationService {
   }
 
   _update({ coords, timestamp }) {
+    if (this._stopped) return;
     let speed = coords.speed;
     if (!Number.isFinite(speed) || speed < 0) {
-      const seconds = (timestamp - this._timestamp) / 1000;
+      const seconds = (timestamp - this.timestamp) / 1000;
       speed = this.coords && seconds > 0 ? distanceMeters(this.coords, coords) / seconds : 0;
     }
     this.speedMps =
@@ -56,7 +57,7 @@ export class LocationService {
         ? speed
         : SPEED_SMOOTHING * speed + (1 - SPEED_SMOOTHING) * this.speedMps;
     this.coords = coords;
-    this._timestamp = timestamp;
+    this.timestamp = timestamp;
     this.onUpdate?.(coords, this.speedMps);
   }
 }

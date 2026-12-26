@@ -38,6 +38,7 @@ documents below, not a certification or an external audit.
 
 - No email confirmation, password reset, second factor or account deletion in the app. App stores
   require account deletion.
+- On PHP without Argon2id, passwords are limited to 72 bytes.
 - Creating an account reveals if an email is already registered.
 - The API speaks plain HTTP. **Put it behind HTTPS before real use**, and configure the web server
   to pass on the real client address (Apache `mod_remoteip`, nginx `realip`). Otherwise all users

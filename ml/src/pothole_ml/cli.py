@@ -5,6 +5,7 @@ import csv
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from .classifier import (
 )
 from .embedding import InvalidPhotoError, load_embedder, read_photo
 
+PHOTO_HOSTS = ("https://upload.wikimedia.org/", "https://thumb.wikimedia.org/")
 PHOTO_TYPES = {".jpg", ".jpeg", ".png"}
 
 
@@ -56,7 +58,7 @@ def fetch(photo_list: Path, out: Path) -> None:
     with photo_list.open(newline="", encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     for number, row in enumerate(rows):
-        if not row["download_url"].startswith("https://upload.wikimedia.org/"):
+        if not row["download_url"].startswith(PHOTO_HOSTS):
             raise SystemExit(f"unexpected address: {row['download_url']}")
         target = out / row["label"] / f"{number:03d}.jpg"
         if target.exists():
@@ -65,9 +67,16 @@ def fetch(photo_list: Path, out: Path) -> None:
         request = urllib.request.Request(  # noqa: S310 (https checked above)
             row["download_url"], headers={"User-Agent": "pothole-ml/0.6 (evaluation script)"}
         )
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-            target.write_bytes(response.read())
-        time.sleep(0.5)  # be polite to Wikimedia
+        for wait in (5, 15, 0):
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+                    target.write_bytes(response.read())
+                break
+            except urllib.error.HTTPError as error:
+                if error.code != 429 or not wait:
+                    raise SystemExit(f"{error}. Run the command again to continue.") from error
+                time.sleep(wait)
+        time.sleep(0.3)  # be polite to Wikimedia
     print(f"{len(rows)} photos in {out}")
 
 

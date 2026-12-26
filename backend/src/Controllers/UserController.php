@@ -55,7 +55,7 @@ final class UserController
         if (!Passwords::verify($password, $user === false ? null : $user['password_hash'])) {
             throw new ApiException(401, 'invalid_credentials', 'Invalid credentials');
         }
-        if (Passwords::needsRehash($user['password_hash'])) {
+        if (Passwords::needsRehash($password, $user['password_hash'])) {
             $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([Passwords::hash($password), $user['id']]);
         }
         Devices::register($body);

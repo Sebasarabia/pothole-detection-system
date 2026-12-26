@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as Location from 'expo-location';
 import { Gyroscope } from 'expo-sensors';
 import App from '../App';
-import { setAuthToken } from '../src/lib/apiClient';
+import { setApiBase, setAuthToken } from '../src/lib/apiClient';
 import { loadToken, saveToken } from '../src/lib/authStore';
 
 let requests;
@@ -45,6 +45,20 @@ test('an expired session goes back to the login', async () => {
   expect(await loadToken()).toBeNull();
 });
 
+test('a session is never sent to another server', async () => {
+  server['GET /health'] = [503, {}];
+  await render(<App />);
+  await fireEvent.changeText(
+    await screen.findByLabelText('Dirección del servidor'),
+    'http://other.example',
+  );
+  server['GET /health'] = [200, { status: 'ok' }];
+  await press(screen.getByText('Reintentar'));
+  await screen.findByLabelText('Contraseña');
+  expect(requests.some((r) => r.headers.Authorization)).toBe(false);
+  setApiBase('http://localhost:8080');
+});
+
 test('a server failure keeps the saved session', async () => {
   server['GET /health'] = [503, { status: 'error' }];
   await render(<App />);
@@ -72,8 +86,8 @@ test('uses the position of the bump and keeps the report form while driving', as
 
   const drive = (longitude, timestamp) =>
     act(async () => move({ coords: { latitude: -17.78, longitude, speed: 12 }, timestamp }));
-  await drive(-63.1, 1000);
-  await drive(-63.2, 2000);
+  await drive(-63.1, Date.now() - 1000);
+  await drive(-63.2, Date.now());
   await act(async () => {
     turn({ x: 0, y: 0, z: 0 });
     turn({ x: 9, y: 0, z: 0 });
