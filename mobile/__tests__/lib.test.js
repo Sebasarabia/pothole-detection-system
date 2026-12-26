@@ -1,3 +1,4 @@
+import { GyroService } from '../src/lib/GyroService';
 import { mapMessage, MAP_HTML } from '../src/components/PotholeMap';
 import { distanceMeters } from '../src/lib/geo';
 import { PotholeDetector } from '../src/lib/PotholeDetector';
@@ -74,4 +75,14 @@ test('reported data never becomes part of the map page', () => {
   expect(events).toHaveLength(1);
   expect(MAP_HTML).not.toContain('alert(1)');
   expect(MAP_HTML).not.toContain('innerHTML');
+});
+
+test('samples that arrive late and together are measured with the sensor clock', () => {
+  const samples = [];
+  const gyro = new GyroService({ onSample: (sample) => samples.push(sample) });
+  gyro._update({ x: 0, y: 0, z: 0, timestamp: 1 }, 5000);
+  gyro._update({ x: 1, y: 0, z: 0, timestamp: 1.05 }, 5400);
+  gyro._update({ x: 2, y: 0, z: 0, timestamp: 1.1 }, 5400);
+  gyro._update({ x: 2, y: 0, z: 0, timestamp: 1.1 }, 5400); // a repeated sample
+  expect(samples.map((s) => Math.round(s.jerk))).toEqual([20, 20]);
 });

@@ -21,16 +21,20 @@ export class GyroService {
     this._subscription = null;
   }
 
-  _update({ x, y, z }, ts) {
+  /** `ts` is the phone's clock. `timestamp` is the sensor's own clock, in seconds. */
+  _update({ x, y, z, timestamp }, ts) {
     const mag = Math.hypot(x, y, z); // rad/s
     const previous = this._previous;
-    this._previous = { x, y, z, ts };
+    // A busy phone delivers samples late and in groups, so only the sensor's clock tells
+    // how much time passed between two of them.
+    const seconds = previous ? timestamp - previous.timestamp : 0;
+    if (previous && !(seconds > 0)) return;
+    this._previous = { x, y, z, timestamp };
     if (!previous) {
       this._baseline = mag;
       return;
     }
     this._baseline = SMOOTHING * mag + (1 - SMOOTHING) * this._baseline;
-    const seconds = Math.max(0.001, (ts - previous.ts) / 1000);
     const jerk = Math.hypot(x - previous.x, y - previous.y, z - previous.z) / seconds;
     this.onSample({ mag, delta: Math.abs(mag - this._baseline), jerk, ts });
   }

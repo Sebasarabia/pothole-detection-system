@@ -20,6 +20,7 @@ Planned as 0.6.0.
 
 - Automatic detections used the position where detection was started.
 - Potholes loaded from the server had no position on the map.
+- Gyroscope samples that arrived late could hide a pothole or invent one.
 - The report form was cleared on every position update.
 - Movement to the east or west was measured wrong when looking for repeated potholes.
 - Daily streaks did not grow in time zones behind UTC.

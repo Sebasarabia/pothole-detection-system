@@ -5,7 +5,8 @@ One repository holds three parts that are released together. Only the API is pub
 ## A bump while driving
 
 1. `GyroService` reads the gyroscope 20 times per second. It calculates the turning speed
-   (`mag`), how far that is from its moving average (`delta`), and how suddenly it changed (`jerk`).
+   (`mag`), how far that is from its moving average (`delta`), and how suddenly it changed (`jerk`),
+   using the sensor's own clock.
 2. `PotholeDetector` applies fixed limits. All of them must be true:
 
    | Rule | Limit |
