@@ -8,8 +8,10 @@ updates:
       mobile: { patterns: ["*"], update-types: [minor, patch] }
     ignore:
       # Expo decides these versions. Upgrade them together with `npx expo install --fix`.
-      - { dependency-name: "expo*", update-types: ["version-update:semver-major"] }
-      - { dependency-name: "react*", update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: "*expo*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "eslint", update-types: ["version-update:semver-major"] }
+      # React Native only starts with one exact React version, so patches count too.
+      - { dependency-name: "react*" }
       - { dependency-name: "jest*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: composer
     directory: /backend
