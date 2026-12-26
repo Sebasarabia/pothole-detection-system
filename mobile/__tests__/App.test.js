@@ -89,8 +89,8 @@ test('uses the position of the bump and keeps the report form while driving', as
   await drive(-63.1, Date.now() - 1000);
   await drive(-63.2, Date.now());
   await act(async () => {
-    turn({ x: 0, y: 0, z: 0 });
-    turn({ x: 9, y: 0, z: 0 });
+    turn({ x: 0, y: 0, z: 0, timestamp: 1 });
+    turn({ x: 9, y: 0, z: 0, timestamp: 1.05 });
   });
 
   await waitFor(() => expect(sent('POST /events')).toHaveLength(1));

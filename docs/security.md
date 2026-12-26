@@ -43,6 +43,7 @@ documents below, not a certification or an external audit.
 - The API speaks plain HTTP. **Put it behind HTTPS before real use**, and configure the web server
   to pass on the real client address (Apache `mod_remoteip`, nginx `realip`). Otherwise all users
   share one login limit.
-- `npm audit` reports problems in Expo SDK 54's build tools (`tar`, `postcss`, `image-size` and
-  others). They run on the developer's computer. Only a newer Expo SDK fixes them.
+- Pillow [CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+  has no release with the fix yet (13.0.0 is the latest). It needs `ImageMath`, which this project
+  does not use, and the photo checker only opens JPEG and PNG.
 - No moderation: a logged-in user can report potholes that do not exist.
