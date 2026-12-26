@@ -1,0 +1,5 @@
+vendor
+tests
+.phpunit.cache
+config.local.php
+public/uploads/2*

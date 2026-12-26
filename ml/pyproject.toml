@@ -1,0 +1,38 @@
+[project]
+name = "pothole-ml"
+version = "0.6.0"
+description = "Optional photo checker for the Pothole Detection System"
+requires-python = ">=3.12,<3.14"
+license = "Apache-2.0"
+dependencies = [
+  "fastapi>=0.120",
+  "numpy>=2.1",
+  "pillow>=12.0",
+  "python-multipart>=0.0.20",
+  "tensorflow>=2.22,<3",
+  "uvicorn>=0.38",
+]
+
+[project.scripts]
+pothole-ml = "pothole_ml.cli:main"
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=9.0", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pothole_ml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: downloads the ImageNet weights"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "N"]
+per-file-ignores = { "tests/*" = ["S101"] }
