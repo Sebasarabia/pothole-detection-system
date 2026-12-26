@@ -133,8 +133,8 @@ export default function App() {
     // Also ends the session on the server, without making the user wait for the answer.
     logout().catch(() => {});
     setAuthToken(null);
-    setUser(null);
     await clearToken();
+    setUser(null);
   };
 
   const changeTheme = (mode) => {

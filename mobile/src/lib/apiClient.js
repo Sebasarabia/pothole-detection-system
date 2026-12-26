@@ -27,13 +27,15 @@ export class ApiError extends Error {
   }
 }
 
-let baseUrl = process.env.EXPO_PUBLIC_API_BASE || 'http://localhost:8080';
+const normalize = (url) => url.trim().replace(/\/+$/, '');
+
+let baseUrl = normalize(process.env.EXPO_PUBLIC_API_BASE || 'http://localhost:8080');
 let authToken = null;
 let onUnauthorized = null;
 
 export const getApiBase = () => baseUrl;
 export const setApiBase = (url) => {
-  baseUrl = url.trim().replace(/\/+$/, '');
+  baseUrl = normalize(url);
 };
 export const setAuthToken = (token) => {
   authToken = token || null;
@@ -49,7 +51,7 @@ async function request(method, path, body) {
   let response;
   let data;
   try {
-    response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api${path}`, {
+    response = await fetch(`${baseUrl}/api${path}`, {
       method,
       signal: controller.signal,
       headers: {

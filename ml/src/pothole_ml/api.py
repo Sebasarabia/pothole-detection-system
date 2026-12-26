@@ -32,7 +32,8 @@ def create_app(embedder_factory: Callable[[], Embedder] = load_embedder) -> Fast
         # Checked before the upload is read. The web server enforces the announced length.
         if request.method == "POST":
             length = request.headers.get("content-length", "")
-            if not length.isdecimal():
+            # With Transfer-Encoding the announced length would be ignored.
+            if not length.isdecimal() or "transfer-encoding" in request.headers:
                 return JSONResponse({"detail": "length required"}, 411)
             if int(length) > MAX_BYTES + 10_000:  # room for the multipart headers
                 return JSONResponse({"detail": "photo is too large"}, 413)

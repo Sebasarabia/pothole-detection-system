@@ -21,7 +21,7 @@ export class PotholeDetector {
   detect({ mag, delta, jerk, ts }, { coords, speedMps, timestamp }) {
     const c = this.config;
     if (!coords || speedMps < c.minSpeedMps) return null;
-    if (ts - timestamp > c.maxFixAgeMs) return null;
+    if (!(Math.abs(ts - timestamp) <= c.maxFixAgeMs)) return null;
     if (jerk < c.jerkMin || delta < c.deltaMin) return null;
     if (ts - this.lastTs <= c.cooldownMs) return null;
     this.lastTs = ts;

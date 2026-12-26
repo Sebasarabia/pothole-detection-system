@@ -35,7 +35,7 @@ final class Passwords
     {
         if ($hash === null) {
             // One hash costs about as much as one check, so timing does not reveal unknown accounts.
-            self::hash($password);
+            self::hash('no-such-account');
             return false;
         }
         return password_verify($password, $hash);
@@ -44,7 +44,7 @@ final class Passwords
     public static function needsRehash(string $password, string $hash): bool
     {
         // bcrypt only checked the first 72 bytes. Hashing the rest now could lock the owner out.
-        if (strlen($password) > 72 && password_get_info($hash)['algoName'] === 'bcrypt') {
+        if (strlen($password) >= 72 && password_get_info($hash)['algoName'] === 'bcrypt') {
             return false;
         }
         return password_needs_rehash($hash, self::algorithm());
