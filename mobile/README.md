@@ -1,6 +1,6 @@
 # Mobile app
 
-Expo SDK 54 app for Android and iOS, in Spanish. See the [main README](../README.md) for the setup.
+Expo SDK 57 app for Android and iOS, in Spanish. See the [main README](../README.md) for the setup.
 
 | Folder | Contents |
 | --- | --- |

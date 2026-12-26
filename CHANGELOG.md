@@ -32,6 +32,8 @@ Planned as 0.6.0.
 - Added rate limits and strict input checks. Photos are re-encoded.
 - Reported text can no longer run as code in the map.
 - Error messages no longer show database details.
+- Moved the app from Expo SDK 54 to 57 and forced fixed versions of `minimatch` and `parse5`, so
+  `npm audit` reports no known vulnerabilities.
 - Removed unused packages, and Android permissions that were not needed.
 
 ### Removed

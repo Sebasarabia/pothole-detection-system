@@ -21,7 +21,7 @@ flowchart LR
 
 | Folder | What it is | Built with |
 | --- | --- | --- |
-| [`mobile/`](mobile) | Phone app | Expo SDK 54, React Native |
+| [`mobile/`](mobile) | Phone app | Expo SDK 57, React Native |
 | [`backend/`](backend) | API, accounts, storage | PHP 8.2+, MySQL 8 |
 | [`ml/`](ml) | Optional photo checker | Python, TensorFlow, FastAPI |
 | [`docs/`](docs) | [Architecture](docs/architecture.md), [API](docs/api.md), [security](docs/security.md) | |

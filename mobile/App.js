@@ -94,26 +94,33 @@ function Main({ theme, themeMode, onThemeChange, user, onLogout }) {
   );
 }
 
+/** Checks the server and brings back the saved session, if there is one. */
+async function openSession() {
+  try {
+    await health();
+    const token = await loadToken();
+    if (!token) return { status: 'ready', user: null };
+    setAuthToken(token);
+    return { status: 'ready', user: await me() };
+  } catch (e) {
+    return { status: e.status === 401 ? 'ready' : 'offline', user: null };
+  }
+}
+
 export default function App() {
   const [status, setStatus] = useState('checking'); // 'checking' | 'offline' | 'ready'
   const [user, setUser] = useState(null);
   const [themeMode, setThemeMode] = useState('light');
   const theme = getTheme(themeMode);
 
-  const connect = useCallback(async () => {
-    setStatus('checking');
-    try {
-      await health();
-      const token = await loadToken();
-      if (token) {
-        setAuthToken(token);
-        setUser(await me());
-      }
-      setStatus('ready');
-    } catch (e) {
-      setStatus(e.status === 401 ? 'ready' : 'offline');
-    }
-  }, []);
+  const connect = useCallback(
+    () =>
+      openSession().then((result) => {
+        setUser(result.user);
+        setStatus(result.status);
+      }),
+    [],
+  );
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -123,6 +130,11 @@ export default function App() {
     loadSettings().then((settings) => setThemeMode(settings.themeMode));
     connect();
   }, [connect]);
+
+  const retry = () => {
+    setStatus('checking');
+    connect();
+  };
 
   const handleLoggedIn = async ({ token, user: account }) => {
     await saveToken(token);
@@ -147,7 +159,7 @@ export default function App() {
       <SafeAreaView style={theme.styles.root}>
         <StatusBar barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
         {status !== 'ready' ? (
-          <ConnectionScreen theme={theme} checking={status === 'checking'} onRetry={connect} />
+          <ConnectionScreen theme={theme} checking={status === 'checking'} onRetry={retry} />
         ) : user ? (
           <Main
             theme={theme}
