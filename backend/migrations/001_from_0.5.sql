@@ -1,4 +1,4 @@
--- Upgrades a database created by the old SDB backend. Back it up first and run this once.
+-- Upgrades a database created by version 0.5.0 or older. Back it up first and run this once.
 -- Everyone has to log in again. Existing passwords keep working.
 
 ALTER TABLE users
