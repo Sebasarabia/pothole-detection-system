@@ -31,9 +31,9 @@ Use environment variables, or copy `config.local.example.php` to `config.local.p
 Point the web root to `public/`. If you cannot, upload the whole folder: the included `.htaccess`
 sends every request into `public/`. Check that `/config.php` and `/schema.sql` answer `404`.
 
-## Upgrade from the old SDB backend
+## Upgrade from 0.5.0 or older
 
-Back up the database, then run `migrations/001_from_sdb.sql` once. Users must log in again.
+Back up the database, then run `migrations/001_from_0.5.sql` once. Users must log in again.
 
 ## Tests
 

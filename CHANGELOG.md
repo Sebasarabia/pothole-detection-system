@@ -9,11 +9,11 @@ Planned as 0.6.0.
 
 ### Changed
 
-- The project is now called Pothole Detection System (before: SDB). App, API and photo checker are in
-  one repository.
+- The project is now called Pothole Detection System. App, API and photo checker are in one
+  repository.
 - The app only talks to the API. The API asks the photo checker.
 - Passwords need at least 15 characters. Existing passwords still work.
-- Existing servers must run `backend/migrations/001_from_sdb.sql`.
+- Servers running 0.5.0 or older must run `backend/migrations/001_from_0.5.sql`.
 - Automatic detection needs a speed of 14 km/h again.
 
 ### Fixed
@@ -43,4 +43,4 @@ Planned as 0.6.0.
 
 ## [0.5.0] - 2025-09-16
 
-Last version under the name SDB. Older versions are only described in the commit history.
+Older versions are only described in the commit history.
